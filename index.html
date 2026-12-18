@@ -101,7 +101,7 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
         <button class="btn" id="bCopy">Скопировать ссылку</button>
         <p id="lStatus" style="margin:4px 0"><span class="spin"></span>Ждём напарника…</p>
         <p class="small" id="lHint" hidden></p>
-        <div class="row"><button class="btn g" id="bLogs">Отладка</button><button class="btn g" id="bBack">В меню</button></div>
+        <div class="row"><button class="btn g" id="bRetry">Переподключиться</button><button class="btn g" id="bLogs">Отладка</button><button class="btn g" id="bBack">В меню</button></div>
       </div>
     </div>
   </div>
@@ -113,6 +113,11 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
       <textarea id="logText" readonly spellcheck="false" aria-label="Журнал"></textarea>
       <div class="wrap" style="margin-top:10px"><button class="btn" id="bLogCopy">Скопировать журнал</button><button class="btn" id="bRecCopy">Скопировать запись игры</button><button class="btn g" id="bRecSave">Скачать запись (.json)</button></div>
       <p class="small" id="recInfo"></p>
+      <h3>TURN-сервер</h3>
+      <p class="small">Нужен, когда браузеры нашли друг друга, но прямое соединение не пробивается: в журнале «peer-connect-failed» или «нужен TURN». Так бывает за строгим NAT, часто на мобильном интернете. Бесплатно: зарегистрируйтесь на metered.ca → TURN Server → Add Credential → Show ICE Servers Array и вставьте этот массив сюда. Настройка хранится только в этом браузере, лучше задать её у обоих игроков. В публичный репозиторий её не кладите — пароль увидят все.</p>
+      <textarea id="turnIn" spellcheck="false" style="height:80px" aria-label="Настройки TURN" placeholder='[{"urls":"turn:example.relay.metered.ca:80","username":"…","credential":"…"}]'></textarea>
+      <div class="wrap" style="margin-top:10px"><button class="btn" id="bTurnSave">Сохранить TURN</button><button class="btn g" id="bTurnTest">Проверить TURN</button><button class="btn g" id="bTurnClear">Убрать</button></div>
+      <p class="small" id="turnStatus"></p>
       <h3>Открыть запись</h3>
       <textarea id="rpIn" spellcheck="false" placeholder="Вставьте запись (текст, начинающийся с MI1:, или JSON)" aria-label="Запись для просмотра" style="height:90px"></textarea>
       <div class="wrap" style="margin-top:10px"><button class="btn i" id="bRpOpen">Воспроизвести</button><label class="btn g" style="display:inline-grid;place-items:center">Открыть файл<input type="file" id="rpFile" accept=".json,.txt,application/json,text/plain" hidden></label><button class="btn g" id="bLogClose">Закрыть</button></div>
@@ -157,7 +162,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.7';
+const BUILD='2026-12-18.9';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -447,16 +452,91 @@ async function stunProbe(){ // отдельная проверка: видит �
     pc.close();
   }catch(e){log('STUN-проба ошибка',e)}
 }
+// ================== TURN и диагностика ICE ==================
+const loadTurn=()=>{try{const t=JSON.parse(localStorage.getItem('mi-turn')||'null');return Array.isArray(t)&&t.length?t:null}catch{return null}};
+function parseTurn(txt){
+  let v=JSON.parse(txt);if(v&&!Array.isArray(v))v=v.iceServers||[v];
+  if(!Array.isArray(v))throw new Error('нужен массив iceServers');
+  v=v.map(x=>({urls:x.urls||x.url,username:x.username,credential:x.credential})).filter(x=>x.urls);
+  if(!v.some(x=>[].concat(x.urls).some(u=>/^turns?:/i.test(u))))throw new Error('в массиве нет ни одного адреса turn:');
+  return v;
+}
+const candType=l=>{const m=/ typ (\w+)/.exec(l||'');return m?m[1]:'?'};
+const candProto=l=>((l||'').replace(/^a=/,'').split(' ')[2]||'?').toLowerCase();
+let pcN=0,iceHint='';
+let retryN=0,retryTimer=null;
+function scheduleRetry(){ // плавающий сбой ICE: пробуем заново с чистым соединением, до 3 раз подряд
+  if(peer||retryTimer||!S.mode||S.mode==='local')return;
+  if(retryN>=3){log('Автопереподключение: попытки кончились, нажмите «Переподключиться»');return}
+  retryN++;log('Автопереподключение через 2 с, попытка',retryN,'из 3');
+  retryTimer=setTimeout(()=>{retryTimer=null;if(!peer&&S.mode&&S.mode!=='local')reconnect(false)},2000);
+}
+function reconnect(manual){
+  const role=S.mode,code=hostCode;if(!role||role==='local'||!code)return;
+  if(manual)retryN=0;
+  log('=== Переподключение к комнате',code,manual?'(вручную)':'(автоматически)');
+  leaveOnline();startOnline(role,code,true);
+}
+function iceFailHint(h){iceHint=h;if(!peer){const e=$('lHint');e.hidden=false;e.textContent='Браузеры нашли друг друга, но соединение не установилось: '+h+'.'}}
+// Обёртка над RTCPeerConnection: логирует серверы, свои и чужие кандидаты, ошибки ICE и даёт диагноз при неудаче
+const DiagPC=typeof RTCPeerConnection==='undefined'?null:class extends RTCPeerConnection{
+  constructor(cfg){
+    super(cfg);const id=this._id=++pcN;this._loc={};this._rem={};this._errs=0;
+    const urls=((cfg&&cfg.iceServers)||[]).flatMap(x=>[].concat(x.urls));
+    log(`PC#${id}: ICE-серверы — STUN ${urls.filter(u=>/^stun/i.test(u)).length}, TURN ${urls.filter(u=>/^turns?:/i.test(u)).length}`);
+    this.addEventListener('icecandidate',e=>{if(e.candidate&&e.candidate.candidate){const k=candType(e.candidate.candidate)+'/'+candProto(e.candidate.candidate);this._loc[k]=(this._loc[k]||0)+1}else if(!e.candidate)log(`PC#${id}: свои кандидаты:`,this._loc)});
+    this.addEventListener('icecandidateerror',e=>{if(this._errs++<6)log(`PC#${id}: ошибка ICE-сервера ${e.url||''} — код ${e.errorCode} ${e.errorText||''}`)});
+    this.addEventListener('iceconnectionstatechange',()=>{const st=this.iceConnectionState;log(`PC#${id}: ICE ${st}`);if(st==='failed')this._fail()});
+    this.addEventListener('connectionstatechange',()=>{if(this.connectionState==='connected')selectedPair(this).then(x=>log(`PC#${id}: маршрут ${x}`)).catch(()=>{})});
+  }
+  _rc(l){if(!l)return;const k=candType(l)+'/'+candProto(l);this._rem[k]=(this._rem[k]||0)+1}
+  setRemoteDescription(d){try{(d&&d.sdp||'').split(/\r?\n/).filter(l=>l.startsWith('a=candidate')).forEach(l=>this._rc(l))}catch{}return super.setRemoteDescription(d)}
+  addIceCandidate(c){try{this._rc(c&&(typeof c==='string'?c:c.candidate))}catch{}return super.addIceCandidate(c)}
+  _fail(){
+    const L=this._loc,R=this._rem,has=(o,t)=>Object.keys(o).some(k=>k.startsWith(t));
+    log(`PC#${this._id}: СОЕДИНЕНИЕ НЕ УДАЛОСЬ. Свои кандидаты:`,L,'| кандидаты напарника:',R);
+    let h;
+    if(!Object.keys(R).length)h='от напарника не пришло ни одного сетевого кандидата — проблема на его стороне или в сигнализации';
+    else if(!has(L,'relay')&&!has(R,'relay'))h='прямой путь через NAT не пробился, а TURN ни у кого не настроен — нужен TURN (кнопка «Отладка» → «TURN-сервер»)';
+    else h='TURN был, но не помог — проверьте его логин и пароль (кнопка «Проверить TURN») и ошибки ICE-сервера в журнале';
+    log('Диагноз:',h);iceFailHint(h);
+  }
+};
+async function testTurn(list){ // проверка: выдаёт ли TURN relay-кандидат с этими логином и паролем
+  const pc=new RTCPeerConnection({iceServers:list,iceTransportPolicy:'relay'}),got=[],errs=[];
+  pc.createDataChannel('t');
+  pc.onicecandidate=e=>{if(e.candidate&&e.candidate.candidate)got.push(candType(e.candidate.candidate)+'/'+candProto(e.candidate.candidate))};
+  pc.onicecandidateerror=e=>errs.push(`${e.url||''} ${e.errorCode} ${e.errorText||''}`.trim());
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(r=>{const t=setTimeout(r,8000);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r()}}});
+  pc.close();return{got,errs};
+}
+function showTurnStatus(){const t=loadTurn();$('turnStatus').textContent=t?`TURN сохранён: ${t.flatMap(x=>[].concat(x.urls)).filter(u=>/^turns?:/i.test(u)).length} адрес(ов). Применится при следующем входе в комнату.`:'TURN не настроен: используются только STUN-серверы (Google и Cloudflare).';if(t&&!$('turnIn').value)$('turnIn').value=JSON.stringify(t,null,1)}
+function bindTurnUi(){ // вызывается после объявления $()
+$('bTurnSave').onclick=()=>{try{const v=parseTurn($('turnIn').value);try{localStorage.setItem('mi-turn',JSON.stringify(v))}catch{throw new Error('браузер не дал сохранить настройку')}log('TURN сохранён:',v.length,'записей');showTurnStatus();toast('TURN сохранён')}catch(e){$('turnStatus').textContent='Не удалось сохранить: '+e.message}};
+$('bTurnClear').onclick=()=>{try{localStorage.removeItem('mi-turn')}catch{}$('turnIn').value='';log('TURN убран');showTurnStatus()};
+$('bTurnTest').onclick=async()=>{
+  let v;try{v=parseTurn($('turnIn').value||JSON.stringify(loadTurn()))}catch(e){$('turnStatus').textContent='Нечего проверять: '+e.message;return}
+  $('turnStatus').textContent='Проверяю TURN, до 8 секунд…';
+  try{const r=await testTurn(v);const ok=r.got.filter(x=>x.startsWith('relay'));
+    const msg=ok.length?`TURN работает: получено ${ok.length} relay-кандидат(ов) (${[...new Set(ok)].join(', ')}).`:`TURN НЕ выдал relay-кандидат. ${r.errs.length?'Ошибки: '+r.errs.slice(0,4).join('; '):'Ошибок сервер не вернул — возможно, адрес недоступен из вашей сети.'}`;
+    $('turnStatus').textContent=msg;log('Проверка TURN:',msg)}
+  catch(e){$('turnStatus').textContent='Проверка не удалась: '+e.message}
+};
+}
 async function trysteroNet(code){
   const t=performance.now();log('Загрузка Trystero:',TRYSTERO);
   let mod;
   try{mod=await import(TRYSTERO)}catch(e){log('Trystero НЕ загрузился',e);throw e}
   log('Trystero загружен за',Math.round(performance.now()-t),'мс');
   if(mod.defaultRelayUrls)log('Релеи по умолчанию:',mod.defaultRelayUrls.length,'шт.');
-  const cfg={appId:APP_ID,identity:'none'};
+  const turn=loadTurn(),cfg={appId:APP_ID,identity:'none'};
+  if(DiagPC)cfg.rtcPolyfill=DiagPC;
+  if(turn)cfg.turnConfig=turn;
+  log(turn?`TURN из настроек: ${turn.length} записей`:'TURN не настроен (только STUN)');
   log('joinRoom',{appId:APP_ID,room:code});
   const room=mod.joinRoom(cfg,code);
-  room.onError?.(e=>log('Ошибка комнаты:',e&&e.code,e&&e.message||e));
+  room.onError?.(e=>{log('Ошибка комнаты:',e&&e.code,e&&e.message||e);if(e&&e.code==='peer-connect-failed')scheduleRetry();if(e&&e.code==='peer-connect-failed'&&!iceHint)iceFailHint(loadTurn()?'TURN настроен, но не помог — проверьте его кнопкой «Проверить TURN»':'прямой путь через NAT не пробился — нужен TURN (кнопка «Отладка» → «TURN-сервер»)')});
   room.ready?.then(()=>log('room.ready: комната готова, ждём напарника через релеи')).catch(e=>log('room.ready ошибка',e));
   if(mod.getRelaySockets)watchRelays(mod.getRelaySockets);
   room.onPeerJoin(c=>{log('Пир подключился:',c.peerId,'user',c.userId);setTimeout(()=>watchPc(room,c.peerId),0)});
@@ -562,10 +642,11 @@ function bgTicker(on){ // в скрытой вкладке requestAnimationFrame
 document.addEventListener('visibilitychange',()=>{log('Вкладка',document.hidden?'скрыта':'видна');
   const bg=document.hidden&&S.mode&&S.mode!=='local'&&!REPLAY;bgTicker(!!bg);if(bg)log('Игра продолжает работать в фоне (Web Worker)');if(net&&peer)net.send('ev',{t:'vis',h:document.hidden},peer)});
 
-async function startOnline(role,code){
+async function startOnline(role,code,isRetry){
+  if(!isRetry)retryN=0;
   log('=== Онлайн:',role==='host'?'ХОСТ (Уголёк)':'ГОСТЬ (Льдинка)','| комната',code,'| транспорт',qs.get('net')==='bc'?'BroadcastChannel':'Trystero/Nostr',LAG?'| lag '+LAG:'');
   if(location.protocol==='about:'||location.protocol==='file:'){showLobbyMsg('Онлайн здесь недоступен','Эта страница открыта в превью или как локальный файл, а там браузер блокирует P2P. Залейте игру на GitHub Pages и откройте её по ссылке сайта.',false);return}
-  recReset();S.mode=role;S.me=role==='host'?PICK:OTHER[PICK];hostCode=code;peer=null; // гость узнает своего героя из hi
+  iceHint='';recReset();S.mode=role;S.me=role==='host'?PICK:OTHER[PICK];hostCode=code;peer=null; // гость узнает своего героя из hi
   S.ep=0;resetLevel();S.started=false;
   $('ovMenu').hidden=true;
   const link=location.origin+location.pathname+location.search+'#room-'+code;
@@ -617,7 +698,7 @@ async function startOnline(role,code){
   net.on('ev',onEvent);
 }
 const rawPeers=new Set();let onWho=null;
-function leaveOnline(){if(net){try{net.leave()}catch{}}net=null;peer=null;clearTimeout(joinTimer)}
+function leaveOnline(){clearTimeout(retryTimer);retryTimer=null;if(net){try{net.leave()}catch{}}net=null;peer=null;clearTimeout(joinTimer)}
 
 // ================== Интерфейс ==================
 const $=id=>document.getElementById(id);
@@ -648,10 +729,11 @@ $('bJoin').onclick=()=>{unlockAudio();const c=$('iCode').value.trim().toLowerCas
 $('iCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('bJoin').click()});
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('lLink').textContent);toast('Ссылка скопирована')}catch{toast('Выделите ссылку и скопируйте вручную')}};
 $('bBack').onclick=toMenu;
-function openLog(){const o=$('ovLog');o.hidden=false;const ta=$('logText');ta.value=LOG.join('\n');ta.scrollTop=1e9;$('recInfo').textContent=recSummary()}
+function openLog(){const o=$('ovLog');o.hidden=false;showTurnStatus();const ta=$('logText');ta.value=LOG.join('\n');ta.scrollTop=1e9;$('recInfo').textContent=recSummary()}
 $('bLogs').onclick=openLog;$('bLogClose').onclick=()=>{$('ovLog').hidden=true};
 $('bLogCopy').onclick=()=>{const hdr=`magma-ice ${BUILD} | режим ${S.mode} | комната ${hostCode} | peer ${peer?'есть':'нет'} | ep ${S.ep}\n`;copyText(hdr+LOG.join('\n'),'Журнал скопирован')};
-$('bDebugMenu').onclick=openLog;
+$('bDebugMenu').onclick=openLog;$('bRetry').onclick=()=>reconnect(true);
+bindTurnUi();
 addEventListener('keydown',e=>{if(e.code==='KeyL'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){$('ovLog').hidden?openLog():$('ovLog').hidden=true}});
 if(qs.has('debug'))setTimeout(openLog,300);$('bMenu').onclick=toMenu;
 $('bAgain').onclick=()=>requestRestart();
@@ -1101,7 +1183,7 @@ function frame(now){
   NS.fr++;pump(now);draw(now);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__g={S,remote,keys,NS,REC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
+window.__g={S,remote,keys,NS,REC,DiagPC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
 }
 </script>
 </body>
