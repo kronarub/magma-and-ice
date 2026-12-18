@@ -44,7 +44,10 @@ canvas{display:block;width:100%;aspect-ratio:960/512;background:#1a1710}
 .btn:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .btn.m{background:var(--magma)}.btn.i{background:var(--ice);color:#04202c}
 .btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.row{display:flex;gap:8px}.row>*{flex:1}
+.pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;color:var(--mute);font-size:15px}
+.ph{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font-weight:600}
+.ph.on.m{background:var(--magma);border-color:var(--magma);color:#1a0f04}.ph.on.i{background:var(--ice);border-color:var(--ice);color:#04202c}
+.row{display:flex;gap:8px}.row>*{flex:1}.wrap{display:flex;flex-wrap:wrap;gap:8px}.card h3{font:600 17px Rubik,sans-serif;margin:16px 0 6px}
 input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#14110b;color:var(--ink);text-transform:lowercase}
 .link{font:600 15px Rubik;word-break:break-all;background:#14110b;border:1px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0;color:#ffe3a6}
 .code{font:400 34px "Russo One",sans-serif;letter-spacing:.12em;color:#ffe3a6}
@@ -52,7 +55,12 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--gold);border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-1px;margin-right:6px}
 @keyframes sp{to{transform:rotate(1turn)}}
 #logText{width:100%;height:min(50vh,420px);background:#0f0d08;color:#e8dfc4;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;resize:vertical}
-#dbg{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:flex-end;justify-content:space-between;margin-top:10px;background:#0f0d08;border:1px solid rgba(242,201,76,.35);border-radius:10px;padding:8px 10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#e9e0c6;pointer-events:none;white-space:pre-wrap}
+#dbg{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:flex-end;justify-content:space-between;margin-top:10px;background:#0f0d08;border:1px solid rgba(242,201,76,.35);border-radius:10px;padding:8px 10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#e9e0c6;white-space:pre-wrap}
+.mini{min-height:36px;padding:6px 12px;font-size:14px}#dbgCopy{display:block;margin-top:6px;width:100%}
+#rp{margin-top:10px;background:#0f0d08;border:1px solid rgba(111,214,255,.4);border-radius:10px;padding:10px}
+#rp select{min-height:36px;border-radius:10px;background:#14110b;color:var(--ink);border:1px solid var(--line);padding:0 8px;font-size:16px}
+#rpSlider{width:100%;margin:10px 0 4px;accent-color:var(--ice)}
+#rpInfo{margin:0;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#e9e0c6;white-space:pre-wrap;max-height:220px;overflow:auto}
 #dbg b{color:#ffe3a6;font-weight:600}#dbg .ok{color:#8fe388}#dbg .warn{color:#ffcf5a}#dbg .bad{color:#ff7a6a}
 #dbg[hidden]{display:none}#dbgT{flex:1 1 420px}#dbgC{display:block;width:240px;height:40px}
 @media(max-width:700px){#dbg{font-size:10.5px;padding:5px 7px}#dbgC{display:none}}
@@ -74,10 +82,12 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
       <p>Уголёк не переносит воду, Льдинка тает в лаве, кислота опасна для обоих. Доберитесь до своих дверей вместе.</p>
       <div class="stack">
         <button class="btn" id="bLocal">Вдвоём за одной клавиатурой</button>
+        <div class="pick" role="radiogroup" aria-label="Герой для онлайна"><span>Онлайн играю за</span><button class="ph m" data-h="magma" role="radio">Уголька</button><button class="ph i" data-h="ice" role="radio">Льдинку</button></div>
         <button class="btn m" id="bHost">Создать онлайн-комнату</button>
+        <button class="btn g" id="bDebugMenu">Отладка и просмотр записи</button>
         <div class="row"><input id="iCode" placeholder="код комнаты" maxlength="8" autocomplete="off" aria-label="Код комнаты"><button class="btn i" id="bJoin">Войти</button></div>
       </div>
-      <p class="small" style="margin-bottom:0">Онлайн работает, когда игра открыта как обычный сайт (например, на GitHub Pages). В превью внутри Claude браузер блокирует P2P.</p>
+      <p class="small" style="margin-bottom:0">Гость по ссылке получает второго героя. Онлайн работает, когда игра открыта как обычный сайт (например, на GitHub Pages). В превью внутри Claude браузер блокирует P2P.</p>
     </div>
   </div>
 
@@ -90,17 +100,21 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
         <button class="btn" id="bCopy">Скопировать ссылку</button>
         <p id="lStatus" style="margin:4px 0"><span class="spin"></span>Ждём напарника…</p>
         <p class="small" id="lHint" hidden></p>
-        <div class="row"><button class="btn g" id="bLogs">Журнал подключения</button><button class="btn g" id="bBack">В меню</button></div>
+        <div class="row"><button class="btn g" id="bLogs">Отладка</button><button class="btn g" id="bBack">В меню</button></div>
       </div>
     </div>
   </div>
 
   <div class="ov" id="ovLog" hidden>
-    <div class="card" style="width:min(820px,100%);text-align:left">
-      <h2>Журнал подключения</h2>
-      <p class="small">Скопируйте и пришлите целиком. Код комнаты в журнале есть, паролей и личных данных — нет.</p>
+    <div class="card" style="width:min(860px,100%);text-align:left">
+      <h2>Отладка</h2>
+      <p class="small">Журнал — события подключения. Запись игры — последние 90 секунд: позиции и ввод героев, рычаги, кнопки, платформы, сетевые сообщения и сам журнал. Паролей и личных данных там нет, код комнаты есть.</p>
       <textarea id="logText" readonly spellcheck="false" aria-label="Журнал"></textarea>
-      <div class="row" style="margin-top:10px"><button class="btn" id="bLogCopy">Скопировать</button><button class="btn g" id="bLogClose">Закрыть</button></div>
+      <div class="wrap" style="margin-top:10px"><button class="btn" id="bLogCopy">Скопировать журнал</button><button class="btn" id="bRecCopy">Скопировать запись игры</button><button class="btn g" id="bRecSave">Скачать запись (.json)</button></div>
+      <p class="small" id="recInfo"></p>
+      <h3>Открыть запись</h3>
+      <textarea id="rpIn" spellcheck="false" placeholder="Вставьте запись (текст, начинающийся с MI1:, или JSON)" aria-label="Запись для просмотра" style="height:90px"></textarea>
+      <div class="wrap" style="margin-top:10px"><button class="btn i" id="bRpOpen">Воспроизвести</button><label class="btn g" style="display:inline-grid;place-items:center">Открыть файл<input type="file" id="rpFile" accept=".json,.txt,application/json,text/plain" hidden></label><button class="btn g" id="bLogClose">Закрыть</button></div>
     </div>
   </div>
 
@@ -112,7 +126,14 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
     </div>
   </div>
  </div>
- <div id="dbg" hidden><div id="dbgT"></div><canvas id="dbgC" width="240" height="40" aria-label="График пинга"></canvas></div>
+ <div id="dbg" hidden><div id="dbgT"></div><div><canvas id="dbgC" width="240" height="40" aria-label="График пинга"></canvas><button class="btn g mini" id="dbgCopy">Скопировать панель</button></div></div>
+ <div id="rp" hidden>
+   <div class="wrap"><button class="btn g mini" id="rpPlay">Пауза</button><button class="btn g mini" id="rpBack">− кадр</button><button class="btn g mini" id="rpFwd">+ кадр</button>
+   <select id="rpSpeed" aria-label="Скорость"><option value="0.25">×0.25</option><option value="0.5">×0.5</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option></select>
+   <button class="btn g mini" id="rpCopy">Скопировать кадр</button><button class="btn g mini" id="rpExit">Закрыть запись</button></div>
+   <input type="range" id="rpSlider" min="0" max="1000" value="0" aria-label="Позиция в записи">
+   <pre id="rpInfo"></pre>
+ </div>
 </div>
 
 <style>
@@ -123,7 +144,7 @@ footer p{margin:4px 0}
 <footer>
   <div><b style="color:var(--magma)">Уголёк</b><p><kbd>A</kbd> <kbd>D</kbd> — бег, <kbd>W</kbd> — прыжок</p></div>
   <div><b style="color:var(--ice)">Льдинка</b><p><kbd>←</kbd> <kbd>→</kbd> — бег, <kbd>↑</kbd> — прыжок</p></div>
-  <div><b>Онлайн</b><p>Своим героем управляют любые из этих клавиш и <kbd>Пробел</kbd>. <kbd>R</kbd> — начать уровень заново. <kbd>L</kbd> — журнал подключения, <kbd>I</kbd> — отладочная панель сети.</p></div>
+  <div><b>Онлайн и отладка</b><p>Хост выбирает героя в меню, гостю достаётся второй. Уголёк всегда на буквах, Льдинка на стрелках. <kbd>R</kbd> — заново, <kbd>L</kbd> — журнал и запись игры, <kbd>I</kbd> — панель сети.</p></div>
   <div><b>Механики</b><p>Рычаг переключается, если пройти сквозь него. Жёлтый лифт работает от кнопки или от рычага наверху.</p></div>
 </footer>
 
@@ -134,7 +155,9 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.4';
+const BUILD='2026-12-18.6';
+let REPLAY=null; // просмотр записи
+const REC={f:[],e:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
 const LOG=[],T0=performance.now();
 const fmtv=x=>typeof x==='string'?x:x instanceof Error?x.name+': '+x.message:JSON.stringify(x);
@@ -192,7 +215,7 @@ const NAME={magma:'Уголёк',ice:'Льдинка'};
 const OTHER={magma:'ice',ice:'magma'};
 
 // ================== Состояние ==================
-// mode: 'local' | 'host' | 'guest'. Хост — Уголёк, гость — Льдинка.
+// mode: 'local' | 'host' | 'guest'. Хост выбирает героя (S.me), гостю достаётся второй.
 const S={mode:null,me:null,ep:0,heroes:{},levers:{},gems:new Set(),plats:[],time:0,won:false,dead:null,deadT:0,started:false};
 let pendingLever={};        // предсказанные гостем переключения рычагов
 let dirty=false,frameN=0,seq=0;
@@ -209,14 +232,17 @@ function resetLevel(){
   particles.length=0;$('ovEnd').hidden=true;
 }
 const localTypes=()=>S.mode==='local'?['magma','ice']:S.mode?[S.me]:[];
-const remoteType=()=>S.mode==='host'?'ice':S.mode==='guest'?'magma':null;
+const remoteType=()=>S.mode==='host'||S.mode==='guest'?OTHER[S.me]:null;
+let PICK='magma';try{if(localStorage.getItem('mi-pick')==='ice')PICK='ice'}catch{}
+const KEYS_TXT={magma:'A D W',ice:'стрелки'};
 
 // ================== Ввод ==================
 const keys=new Set();
 const GAME_KEYS=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyW','KeyS'];
 addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
+  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
   if(GAME_KEYS.includes(e.code))e.preventDefault();
+  if(REPLAY){if(e.code==='Space')$('rpPlay').click();if(e.code==='ArrowLeft')stepFrame(-1);if(e.code==='ArrowRight')stepFrame(1);return}
   keys.add(e.code);
   if(e.code==='KeyR'&&!e.repeat&&S.mode)requestRestart();
 });
@@ -226,8 +252,7 @@ const NOIN={l:false,r:false,j:false};
 function inputFor(type){
   const k=c=>keys.has(c);
   const A={l:k('KeyA'),r:k('KeyD'),j:k('KeyW')},B={l:k('ArrowLeft'),r:k('ArrowRight'),j:k('ArrowUp')};
-  if(S.mode==='local')return type==='magma'?A:B;
-  return{l:A.l||B.l,r:A.r||B.r,j:A.j||B.j||k('Space')};
+  return type==='magma'?A:B; // огонь — буквы, вода — стрелки, и вдвоём за клавиатурой, и онлайн
 }
 
 // ================== Мир: кнопки, рычаги, платформы ==================
@@ -236,7 +261,7 @@ function heroRects(){ // все известные герои: свои точн
   const out=[];
   for(const t of localTypes()){const h=S.heroes[t];if(h.alive)out.push(h)}
   const L=remote.last;
-  if(L&&L.a&&L.ep===S.ep)out.push({x:L.x,y:L.y,w:HW,h:HH});
+  if(L&&L.a&&L.ep===S.ep)out.push({x:L.x,y:onPlatY(L),w:HW,h:HH});
   return out;
 }
 function updateButtons(){
@@ -250,11 +275,12 @@ function updatePlats(){
   for(const p of S.plats){
     const act=p.trig.some(trigOn);
     const ty=p.y0+(act?p.dy:0);
-    let ny=approach(p.y,ty,p.sp)+p.corr;p.corr=0;
-    if(ny>p.y){ // едет вниз — не давим героев под собой, а останавливаемся
+    let ny=approach(p.y,ty,p.sp);
+    if(ny>p.y){ // едет вниз — не давим героя, который стоит ПОД платформой (а не застрял в ней из-за лага)
       const r={x:p.x,y:ny,w:p.w,h:p.h};
-      if(hs.some(h=>overlap(r,h)&&h.y+h.h/2>p.y+p.h/2))ny=p.y;
+      if(hs.some(h=>overlap(r,h)&&h.y>=p.y+p.h-1))ny=p.y;
     }
+    ny+=p.corr;p.corr=0; // поправка от хоста важнее правила «не давить»: иначе мир может разойтись навсегда
     p.fdy=ny-p.y;p.moving=Math.abs(p.fdy)>.01;p.y=ny;
   }
 }
@@ -263,6 +289,7 @@ function setLever(id,on){
     pendingLever[id]={v:on,until:performance.now()+700};
     net&&net.send('ev',{t:'lever',id,v:on,ep:S.ep},peer);
   }else{S.levers[id]=on;dirty=true}
+  recEvent('l','lever',{id,on});
   sfx('lever');
 }
 function leverInteract(h){
@@ -316,24 +343,24 @@ function hazardAt(h){
 function gemCheck(h){
   for(const g of GEMS){
     if(g.type!==h.type||S.gems.has(g.id)||!overlap(h,g))continue;
-    S.gems.add(g.id);burst(g.x+8,g.y+8,h.type,10,2);sfx('gem');
+    S.gems.add(g.id);recEvent('l','gem',{id:g.id});burst(g.x+8,g.y+8,h.type,10,2);sfx('gem');
     if(S.mode==='guest')net&&net.send('ev',{t:'gem',id:g.id,ep:S.ep},peer);else dirty=true;
   }
 }
-const exitCheck=h=>{const e=EXITS[h.type],cx=h.x+h.w/2;return h.onGround&&cx>e.x+6&&cx<e.x+e.w-6&&h.y+h.h>e.y+20};
+const exitCheck=h=>{const e=EXITS[h.type],cx=h.x+h.w/2;return h.onGround&&cx>e.x+6&&cx<e.x+e.w-6&&Math.abs(h.y+h.h-(e.y+e.h))<3}; // стоит на полу у своей двери
 function die(h){
+  recEvent('l','die',{type:h.type,x:Math.round(h.x),y:Math.round(h.y)});
   h.alive=false;burst(h.x+h.w/2,h.y+h.h/2,h.type,28,4);sfx('die');
   if(S.mode==='guest'){S.dead=h.type;net&&net.send('ev',{t:'die',ep:S.ep},peer)}
   else if(!S.dead){S.dead=h.type;S.deadT=75;dirty=true}
 }
 function winCheck(){
-  const m=S.heroes.magma;
-  if(S.mode==='local')return m.atExit&&S.heroes.ice.atExit&&m.alive&&S.heroes.ice.alive;
-  const L=remote.last;
-  return m.atExit&&m.alive&&L&&L.ep===S.ep&&L.a&&L.e;
+  if(S.mode==='local'){const m=S.heroes.magma,i=S.heroes.ice;return m.atExit&&i.atExit&&m.alive&&i.alive}
+  const me=S.heroes[S.me],L=remote.last;
+  return me.atExit&&me.alive&&L&&L.ep===S.ep&&L.a&&L.e;
 }
 function restart(){ // только локально или у хоста: новая «эпоха» попытки
-  log('Рестарт: попытка',S.ep,'→',S.ep+1,S.dead?'(погиб '+S.dead+')':'');
+  log('Рестарт: попытка',S.ep,'→',S.ep+1,S.dead?'(погиб '+S.dead+')':'');recEvent('l','restart',{ep:S.ep+1});
   S.ep++;resetLevel();dirty=true;
   if(S.mode==='host')sendSnapshot();
 }
@@ -345,12 +372,14 @@ function requestRestart(){
 // ================== Главный цикл ==================
 function tick(){
   frameN++;
+  if(REPLAY){replayTick();return}
   if(!S.mode)return;
   updateButtons();updatePlats();
   const frozen=S.won||!!S.dead;
   for(const t of localTypes()){
     const h=S.heroes[t];
-    stepHero(h,frozen?NOIN:inputFor(t));
+    const inp=frozen?NOIN:inputFor(t);lastInp[t]=inp;
+    stepHero(h,inp);
     if(!h.alive||frozen)continue;
     leverInteract(h);gemCheck(h);
     if(hazardAt(h)){die(h);continue}
@@ -360,10 +389,11 @@ function tick(){
     if(S.dead){if(--S.deadT<=0)restart()}
     else if(!S.won&&S.started){
       S.time++;
-      if(winCheck()){S.won=true;dirty=true;showEnd();sfx('win')}
+      if(winCheck()){S.won=true;recEvent('l','win',{time:S.time});dirty=true;showEnd();sfx('win')}
     }
   }else if(S.started&&!S.won&&!S.dead)S.time++;
   netTick();
+  if(frameN%3===0)recFrame();
   ambient();
   for(let i=particles.length;i--;){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.life--;if(p.life<=0)particles.splice(i,1)}
 }
@@ -445,8 +475,8 @@ const MSG={in:{},out:{}};
 const NS={inB:0,outB:0,inM:0,outM:0,r:{inB:0,outB:0,inM:0,outM:0},gaps:[],lastPosT:0,seqSkip:0,stT:0,stN:0,stRate:0,
   platDiff:0,platDiffMax:0,corrN:0,leverHold:0,extrap:0,interpN:0,rtc:null,rtcPrev:null,rttHist:[],fps:0,fr:0,sec:performance.now(),lastDiffReset:performance.now()};
 const sz=d=>{try{return JSON.stringify(d).length+12}catch{return 0}};
-const countIn=(n,d)=>{if(!MSG.in[n])log('Первое входящее сообщение:',n);MSG.in[n]=(MSG.in[n]||0)+1;NS.inM++;NS.inB+=sz(d)};
-const countOut=(n,d)=>{if(!MSG.out[n])log('Первое исходящее сообщение:',n);MSG.out[n]=(MSG.out[n]||0)+1;NS.outM++;NS.outB+=sz(d)};
+const countIn=(n,d)=>{recEvent('i',n,d);if(!MSG.in[n])log('Первое входящее сообщение:',n);MSG.in[n]=(MSG.in[n]||0)+1;NS.inM++;NS.inB+=sz(d)};
+const countOut=(n,d)=>{recEvent('o',n,d);if(!MSG.out[n])log('Первое исходящее сообщение:',n);MSG.out[n]=(MSG.out[n]||0)+1;NS.outM++;NS.outB+=sz(d)};
 setInterval(()=>{if(net&&peer)log('Трафик за всё время: вход',MSG.in,'| исход',MSG.out,'| ping',remote.rtt!=null?Math.round(remote.rtt)+' мс':'?','| ep',S.ep)},15000);
 function bcNet(code){
   const id=Math.random().toString(36).slice(2),bc=new BroadcastChannel(APP_ID+':'+code);
@@ -472,7 +502,7 @@ function netTick(){
   if(!net||!peer)return;
   if(frameN%2===0){ // своя позиция ~30 раз в секунду
     const h=S.heroes[S.me];
-    net.send('pos',{ep:S.ep,s:seq++,x:Math.round(h.x*10)/10,y:Math.round(h.y*10)/10,vx:Math.round(h.vx*10)/10,f:h.face,g:h.onGround,a:h.alive,e:h.atExit},peer);
+    net.send('pos',{ep:S.ep,s:seq++,x:Math.round(h.x*10)/10,y:Math.round(h.y*10)/10,vx:Math.round(h.vx*10)/10,f:h.face,g:h.onGround,a:h.alive,e:h.atExit,p:h.standOn&&h.onGround?S.plats.indexOf(h.standOn):-1},peer);
   }
   if(S.mode==='host'&&(dirty||frameN%6===0))sendSnapshot(); // мир ~10 раз в секунду + сразу при изменениях
   if(frameN%60===0)net.send('ev',{t:'ping',ts:performance.now()},peer);
@@ -482,7 +512,7 @@ function onRemotePos(m){
   if(remote.seq>=0&&m.s>remote.seq+1)NS.seqSkip+=m.s-remote.seq-1;
   const nowT=performance.now();if(NS.lastPosT){NS.gaps.push(nowT-NS.lastPosT);if(NS.gaps.length>60)NS.gaps.shift()}NS.lastPosT=nowT;
   remote.seq=m.s;remote.last=m;
-  remote.buf.push({t:performance.now(),x:m.x,y:m.y,vx:m.vx,f:m.f,g:m.g});
+  remote.buf.push({t:performance.now(),x:m.x,y:m.y,vx:m.vx,f:m.f,g:m.g,p:m.p??-1});
   if(remote.buf.length>40)remote.buf.shift();
 }
 function onSnapshot(st){ // гость принимает авторитетный мир хоста
@@ -499,7 +529,7 @@ function onSnapshot(st){ // гость принимает авторитетны
   S.plats.forEach((p,i)=>{const d=st.pl[i]-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
   NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
   S.time=st.tm;S.started=st.st;
-  if(st.dead&&!S.dead){S.dead=st.dead;if(st.dead==='magma'&&remote.last)burst(remote.last.x+HW/2,remote.last.y+HH/2,'magma',28,4),sfx('die')}
+  if(st.dead&&!S.dead){S.dead=st.dead;if(st.dead===remoteType()&&remote.last)burst(remote.last.x+HW/2,remote.last.y+HH/2,st.dead,28,4),sfx('die')}
   if(st.won&&!S.won){S.won=true;showEnd();sfx('win')}
 }
 function onEvent(m,id){
@@ -509,7 +539,7 @@ function onEvent(m,id){
   switch(m.t){
     case'lever':if(S.mode==='host'&&m.ep===S.ep&&!S.dead){S.levers[m.id]=m.v;dirty=true}break;
     case'gem':if(S.mode==='host'&&m.ep===S.ep){S.gems.add(m.id);dirty=true}break;
-    case'die':if(S.mode==='host'&&m.ep===S.ep&&!S.dead){S.dead='ice';S.deadT=75;dirty=true;const L=remote.last;if(L){L.a=false;burst(L.x+HW/2,L.y+HH/2,'ice',28,4)}sfx('die')}break;
+    case'die':if(S.mode==='host'&&m.ep===S.ep&&!S.dead){S.dead=remoteType();S.deadT=75;dirty=true;const L=remote.last;if(L){L.a=false;burst(L.x+HW/2,L.y+HH/2,S.dead,28,4)}sfx('die')}break;
     case'restart':if(S.mode==='host')restart();break;
     case'ping':net.send('ev',{t:'pong',ts:m.ts},id);break;
     case'pong':remote.rtt=performance.now()-m.ts;break;
@@ -517,17 +547,28 @@ function onEvent(m,id){
     case'full':showLobbyMsg('Комната занята','В этой комнате уже играют двое. Попросите новую ссылку.',false);break;
   }
 }
-document.addEventListener('visibilitychange',()=>{log('Вкладка',document.hidden?'скрыта':'видна');if(net&&peer)net.send('ev',{t:'vis',h:document.hidden},peer)});
+let bgWorker=null;
+function bgTicker(on){ // в скрытой вкладке requestAnimationFrame стоит, поэтому мир считаем по таймеру из Web Worker
+  if(on&&!bgWorker){
+    try{const src='let t=null;onmessage=e=>{clearInterval(t);t=e.data?setInterval(()=>postMessage(0),16):null}';
+      bgWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+      bgWorker.onmessage=()=>{if(document.hidden)pump(performance.now())};
+    }catch(e){log('Фоновый таймер недоступен:',e);return}
+  }
+  if(bgWorker)bgWorker.postMessage(on?1:0);
+}
+document.addEventListener('visibilitychange',()=>{log('Вкладка',document.hidden?'скрыта':'видна');
+  const bg=document.hidden&&S.mode&&S.mode!=='local'&&!REPLAY;bgTicker(!!bg);if(bg)log('Игра продолжает работать в фоне (Web Worker)');if(net&&peer)net.send('ev',{t:'vis',h:document.hidden},peer)});
 
 async function startOnline(role,code){
   log('=== Онлайн:',role==='host'?'ХОСТ (Уголёк)':'ГОСТЬ (Льдинка)','| комната',code,'| транспорт',qs.get('net')==='bc'?'BroadcastChannel':'Trystero/Nostr',LAG?'| lag '+LAG:'');
   if(location.protocol==='about:'||location.protocol==='file:'){showLobbyMsg('Онлайн здесь недоступен','Эта страница открыта в превью или как локальный файл, а там браузер блокирует P2P. Залейте игру на GitHub Pages и откройте её по ссылке сайта.',false);return}
-  S.mode=role;S.me=role==='host'?'magma':'ice';hostCode=code;peer=null;
+  recReset();S.mode=role;S.me=role==='host'?PICK:OTHER[PICK];hostCode=code;peer=null; // гость узнает своего героя из hi
   S.ep=0;resetLevel();S.started=false;
   $('ovMenu').hidden=true;
   const link=location.origin+location.pathname+location.search+'#room-'+code;
   if(role==='host'){
-    showLobbyMsg('Комната создана','',true);$('lCode').textContent=code;$('lLink').textContent=link;$('lLink').hidden=false;$('bCopy').hidden=false;
+    showLobbyMsg('Комната создана','',true);$('lTitle').textContent=`Комната создана · вы ${NAME[S.me]}`;$('lCode').textContent=code;$('lLink').textContent=link;$('lLink').hidden=false;$('bCopy').hidden=false;
   }else{
     showLobbyMsg('Подключение','',true);$('lCode').textContent=code;$('lLink').hidden=true;$('bCopy').hidden=true;
     setStatus('Ищем хоста комнаты…');
@@ -550,16 +591,16 @@ async function startOnline(role,code){
     if(peer===id)return;
     log('Хост: напарник',id,'принят, старт попытки',S.ep+1);
     peer=id;S.ep++;resetLevel();S.started=true;
-    net.send('hi',{ep:S.ep},id);sendSnapshot();
-    $('ovLobby').hidden=true;toast('Напарник подключился — вы Уголёк');
+    net.send('hi',{ep:S.ep,as:S.me},id);sendSnapshot();
+    $('ovLobby').hidden=true;toast(`Напарник подключился — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`);
   }
   onWho=(m,id)=>{
     log('Пир',id,'представился:',m.role,'| мы:',S.mode);
     if(S.mode!=='guest'||peer||m.role!=='guest')return;
     if(myN>m.n){
       log('Хоста в комнате нет — по жребию хостом становимся мы');
-      S.mode='host';S.me='magma';acceptGuest(id);
-      toast('Хоста не было — теперь хост вы (Уголёк)');
+      S.mode='host';S.me=PICK;acceptGuest(id);
+      toast(`Хоста не было — теперь хост вы (${NAME[S.me]}: ${KEYS_TXT[S.me]})`);
     }else log('Хоста в комнате нет — по жребию хостом станет напарник, ждём hi');
   };
   net.onLeave(id=>{
@@ -568,7 +609,7 @@ async function startOnline(role,code){
     if(S.mode==='host'){S.started=false;showLobbyMsg('Напарник отключился','',true);$('lCode').textContent=code;$('lLink').textContent=link;setStatus('Ждём нового напарника…')}
     else showLobbyMsg('Хост вышел','Комната закрыта. Попросите новую ссылку или создайте свою.',false);
   });
-  net.on('hi',(m,id)=>{log('Получен hi от',id,m);if(S.mode!=='guest'||peer)return;peer=id;S.started=true;$('ovLobby').hidden=true;toast('Подключено — вы Льдинка')});
+  net.on('hi',(m,id)=>{log('Получен hi от',id,m);if(S.mode!=='guest'||peer)return;peer=id;S.me=OTHER[m.as||'magma'];S.started=true;$('ovLobby').hidden=true;log('Гость: играем за',NAME[S.me]);toast(`Подключено — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`)});
   net.on('st',(m,id)=>{if(S.mode==='guest'&&id===peer)onSnapshot(m)});
   net.on('pos',(m,id)=>{if(id===peer)onRemotePos(m)});
   net.on('ev',onEvent);
@@ -595,15 +636,20 @@ function showEnd(){
   $('eText').textContent=`Время ${fmt(S.time)}. Самоцветы: Уголёк ${gemsOf('magma')}/${GEM_TOTAL.magma}, Льдинка ${gemsOf('ice')}/${GEM_TOTAL.ice}.`;
 }
 const rnd=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)s+=a[x%a.length];return s};
-$('bLocal').onclick=()=>{unlockAudio();S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=true;$('ovMenu').hidden=true;toast('Уголёк — WASD, Льдинка — стрелки')};
+$('bLocal').onclick=()=>{unlockAudio();recReset();log('=== Локальная игра');S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=true;$('ovMenu').hidden=true;toast('Уголёк — WASD, Льдинка — стрелки')};
+function setPick(h){PICK=h;try{localStorage.setItem('mi-pick',h)}catch{}
+  document.querySelectorAll('.ph').forEach(b=>{const on=b.dataset.h===h;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
+  $('bHost').className='btn '+(h==='magma'?'m':'i');$('bHost').textContent=`Создать комнату за ${h==='magma'?'Уголька':'Льдинку'}`}
+document.querySelectorAll('.ph').forEach(b=>b.onclick=()=>setPick(b.dataset.h));setPick(PICK);
 $('bHost').onclick=()=>{unlockAudio();const c=rnd();startOnline('host',c)}; // в свой адрес код не пишем: иначе после перезагрузки хост зайдёт гостем
 $('bJoin').onclick=()=>{unlockAudio();const c=$('iCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c)startOnline('guest',c)};
 $('iCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('bJoin').click()});
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('lLink').textContent);toast('Ссылка скопирована')}catch{toast('Выделите ссылку и скопируйте вручную')}};
 $('bBack').onclick=toMenu;
-function openLog(){const o=$('ovLog');o.hidden=false;const ta=$('logText');ta.value=LOG.join('\n');ta.scrollTop=1e9}
+function openLog(){const o=$('ovLog');o.hidden=false;const ta=$('logText');ta.value=LOG.join('\n');ta.scrollTop=1e9;$('recInfo').textContent=recSummary()}
 $('bLogs').onclick=openLog;$('bLogClose').onclick=()=>{$('ovLog').hidden=true};
-$('bLogCopy').onclick=async()=>{const hdr=`magma-ice ${BUILD} | режим ${S.mode} | комната ${hostCode} | peer ${peer?'есть':'нет'} | ep ${S.ep}\n`;const txt=hdr+LOG.join('\n');try{await navigator.clipboard.writeText(txt);toast('Журнал скопирован')}catch{const ta=$('logText');ta.value=txt;ta.focus();ta.select();toast('Нажмите Ctrl+C, чтобы скопировать')}};
+$('bLogCopy').onclick=()=>{const hdr=`magma-ice ${BUILD} | режим ${S.mode} | комната ${hostCode} | peer ${peer?'есть':'нет'} | ep ${S.ep}\n`;copyText(hdr+LOG.join('\n'),'Журнал скопирован')};
+$('bDebugMenu').onclick=openLog;
 addEventListener('keydown',e=>{if(e.code==='KeyL'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){$('ovLog').hidden?openLog():$('ovLog').hidden=true}});
 if(qs.has('debug'))setTimeout(openLog,300);$('bMenu').onclick=toMenu;
 $('bAgain').onclick=()=>requestRestart();
@@ -613,7 +659,8 @@ function updateHud(){
   $('hTime').textContent=fmt(S.time);
   $('hGm').textContent=gemsOf('magma')+'/'+GEM_TOTAL.magma;$('hGi').textContent=gemsOf('ice')+'/'+GEM_TOTAL.ice;
   let n='Меню';
-  if(S.mode==='local')n='Вдвоём на одной клавиатуре';
+  if(REPLAY)n='Просмотр записи';
+  else if(S.mode==='local')n='Вдвоём на одной клавиатуре';
   else if(S.mode){n=peer?`Онлайн: вы ${NAME[S.me]}`+(remote.rtt!=null?` · пинг ${Math.round(remote.rtt)} мс`:''):'Нет напарника';if(S.mode==='host'&&hostCode)n+=` · комната ${hostCode}`;if(remote.hidden&&peer)n+=' · напарник свернул вкладку'}
   $('hNet').textContent=n;
 }
@@ -755,17 +802,22 @@ function drawHero(type,x,y,face,sq,walk,onG,t){
   for(const dx of [-5,5]){ctx.beginPath();ctx.arc(dx+ex+face*1,-16.6,1.7,0,7);ctx.fill()}
   ctx.restore();
 }
+// если напарник стоит на платформе, рисуем его на НАШЕЙ платформе: иначе из-за задержки он «отстаёт» от лифта
+function onPlatY(v){const p=v.p>=0&&S.plats[v.p];return p?p.y-HH:v.y}
 function remoteView(){ // интерполяция с отставанием ~100 мс — движения напарника плавные даже при неровном пинге
   const b=remote.buf;if(!b.length)return null;
-  const rt=performance.now()-100;
-  if(rt<=b[0].t)return b[0];
-  for(let i=b.length-1;i>0;i--){
+  const rt=performance.now()-100;let v=null;
+  if(rt<=b[0].t)v=b[0];
+  else for(let i=b.length-1;i>0;i--){
     if(b[i-1].t<=rt){
-      const A=b[i-1],B=b[i];NS.interpN++;if(rt>=B.t){NS.extrap++;const dt=Math.min(rt-B.t,60)/16.7;return{...B,x:B.x+B.vx*dt}}
-      const k=(rt-A.t)/(B.t-A.t||1);return{x:A.x+(B.x-A.x)*k,y:A.y+(B.y-A.y)*k,f:B.f,g:B.g,vx:B.vx};
+      const A=b[i-1],B=b[i];NS.interpN++;
+      if(rt>=B.t){NS.extrap++;const dt=Math.min(rt-B.t,60)/16.7;v={...B,x:B.x+B.vx*dt}}
+      else{const k=(rt-A.t)/(B.t-A.t||1);v={x:A.x+(B.x-A.x)*k,y:A.y+(B.y-A.y)*k,f:B.f,g:B.g,vx:B.vx,p:A.p===B.p?B.p:-1}}
+      break;
     }
   }
-  return b[b.length-1];
+  if(!v)v=b[b.length-1];
+  return v.p>=0?{...v,y:onPlatY(v)}:v;
 }
 function burst(x,y,type,n,sp){
   const cols=type==='magma'?['#ff7a2e','#ffcf5a','#ff3d1a']:['#bff3ff','#6fd6ff','#ffffff'];
@@ -789,11 +841,14 @@ function draw(t){
   const rv=S.mode&&S.mode!=='local'?remoteView():null;
   const rtype=remoteType();
   for(const ty of ['magma','ice']){
-    const lit=localTypes().includes(ty)?S.heroes[ty]?.atExit:(remote.last&&remote.last.e);
+    const lit=REPLAY||localTypes().includes(ty)?S.heroes[ty]?.atExit:(remote.last&&remote.last.e);
     drawExit(ty,t,lit);
   }
   for(const g of GEMS)drawGem(g,t);
-  if(S.mode){
+  if(REPLAY){
+    for(const ty of ['magma','ice']){const h=S.heroes[ty];if(h.alive)drawHero(ty,h.x,h.y,h.face,0,h.walk,h.onGround,t)}
+    const g=REPLAY.ghost;if(g){ctx.save();ctx.strokeStyle='rgba(255,255,255,.75)';ctx.setLineDash([3,3]);ctx.strokeRect(g.x+.5,g.y+.5,HW-1,HH-1);ctx.restore()}
+  }else if(S.mode){
     for(const ty of localTypes()){const h=S.heroes[ty];if(h.alive)drawHero(ty,h.x,h.y,h.face,h.sq,h.walk,h.onGround,t)}
     if(rv&&rtype&&S.dead!==rtype&&remote.last&&remote.last.a){
       if(rv.g&&Math.abs(rv.x-remoteRender.lastX)>.2)remoteRender.walk+=Math.abs(rv.x-remoteRender.lastX)*.12;remoteRender.lastX=rv.x;
@@ -807,10 +862,133 @@ function draw(t){
   if(S.dead){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='26px "Russo One",sans-serif';ctx.textAlign='center';ctx.fillText(S.dead==='magma'?'Уголёк погас!':'Льдинка растаяла!',W/2,H/2)}
   if(frameN%10===0)updateHud();
 }
+// ================== Запись игры и просмотр ==================
+// Кадр (20 в секунду): [t мс, попытка, Уголёк x,y,флаги, Льдинка x,y,флаги, ввод, напарник-сырой x,y,платформа,
+//   рычаги(биты), кнопки(биты), [y платформ], самоцветы(биты), состояние(биты), пинг, игровое время]
+const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames'];
+const rtNow=()=>Math.round(performance.now()-REC.t0);
+function recReset(){REC.f.length=0;REC.e.length=0;REC.t0=performance.now()}
+function recEvent(dir,n,d){
+  if(REPLAY||n==='pos'||(n==='ev'&&d&&(d.t==='ping'||d.t==='pong')))return;
+  REC.e.push([rtNow(),dir,n,d]);if(REC.e.length>6000)REC.e.splice(0,1000);
+}
+const r1=v=>Math.round(v*10)/10;
+const bits=(arr,f)=>arr.reduce((a,x,k)=>a|(f(x)?1<<k:0),0);
+function recFrame(){
+  const rv=S.mode!=='local'?remoteView():null,L=remote.last,loc=localTypes();
+  const hero=t=>{if(loc.includes(t)){const h=S.heroes[t];return[r1(h.x),r1(h.y),(h.alive?1:0)|(h.onGround?2:0)|(h.atExit?4:0)]}
+    if(!rv||!L)return[null,null,0];return[r1(rv.x),r1(rv.y),(L.a?1:0)|(L.g?2:0)|(L.e?4:0)]};
+  const ib=t=>{const i=lastInp[t];return i?(i.l?1:0)|(i.r?2:0)|(i.j?4:0):0};
+  REC.f.push([rtNow(),S.ep,...hero('magma'),...hero('ice'),ib('magma')|ib('ice')<<3,
+    L?L.x:null,L?L.y:null,L?(L.p??-1):-1,
+    bits(LEVERS,l=>leverState(l.id)),bits(BUTTONS,b=>pressed[b.id]),S.plats.map(p=>r1(p.y)),
+    bits(GEMS,g=>S.gems.has(g.id)),(S.dead==='magma'?1:0)|(S.dead==='ice'?2:0)|(S.won?4:0)|(S.started?8:0)|(remote.hidden?16:0)|(peer?32:0)|(document.hidden?64:0),
+    remote.rtt!=null?Math.round(remote.rtt):-1,S.time]);
+  if(REC.f.length>REC_MAX+200)REC.f.splice(0,200);
+}
+function recExport(){
+  const f=REC.f.slice(-REC_MAX),from=f.length?f[0][0]:0;
+  return{format:'magma-ice-recording',v:1,build:BUILD,level:'temple-1',mode:S.mode,me:S.me,room:hostCode,
+    started:new Date(Date.now()-(performance.now()-REC.t0)).toISOString(),hz:20,ua:navigator.userAgent,
+    fields:FIELDS,inputBits:'0-2 Уголёк l,r,j; 3-5 Льдинка l,r,j',stateBits:'1 погиб Уголёк, 2 погибла Льдинка, 4 победа, 8 старт, 16 напарник свернул вкладку, 32 есть напарник, 64 своя вкладка скрыта',
+    levers:LEVERS.map(l=>l.id),buttons:BUTTONS.map(b=>b.id),plats:PLATS.map(p=>p.id),gems:GEMS.map(g=>g.id),
+    frames:f,events:REC.e.filter(e=>e[0]>=from-2000),log:LOG.slice()};
+}
+async function pack(obj){
+  const txt=JSON.stringify(obj);
+  if(typeof CompressionStream==='undefined')return txt;
+  const st=new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'));
+  const u=new Uint8Array(await new Response(st).arrayBuffer());let b='';
+  for(let i=0;i<u.length;i+=32768)b+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+  return'MI1:'+btoa(b);
+}
+async function unpack(txt){
+  txt=txt.trim();
+  if(txt.startsWith('{'))return JSON.parse(txt);
+  if(!txt.startsWith('MI1:'))throw new Error('Это не похоже на запись игры');
+  const b=atob(txt.slice(4).replace(/\s+/g,'')),u=Uint8Array.from(b,c=>c.charCodeAt(0));
+  const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(st).text());
+}
+async function copyText(txt,okMsg,fallbackEl){
+  try{await navigator.clipboard.writeText(txt);toast(okMsg)}
+  catch{const ta=fallbackEl||$('logText');ta.value=txt;ta.focus();ta.select();toast('Нажмите Ctrl+C, чтобы скопировать')}
+}
+function recSummary(){const f=REC.f.slice(-REC_MAX);return f.length?`В записи сейчас ${((f[f.length-1][0]-f[0][0])/1000).toFixed(0)} с игры, ${f.length} кадров, ${REC.e.length} событий.`:'Запись пуста: начните игру, и она пойдёт автоматически.'}
+$('bRecCopy').onclick=async()=>{const t=await pack(recExport());log('Запись скопирована, символов:',t.length);copyText(t,`Запись скопирована (${Math.round(t.length/1024)} КБ текста)`)};
+$('bRecSave').onclick=()=>{
+  try{const rec=recExport(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(rec)],{type:'application/json'}));
+    a.download='magma-ice-'+(rec.mode||'menu')+'-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json';document.body.append(a);a.click();a.remove();
+    toast('Если файл не скачался, используйте «Скопировать запись игры»')}catch(e){toast('Скачивание недоступно — скопируйте запись')}
+};
+$('rpFile').onchange=async e=>{const f=e.target.files[0];if(f){$('rpIn').value=await f.text();$('bRpOpen').click()}};
+$('bRpOpen').onclick=async()=>{
+  try{const rec=await unpack($('rpIn').value);if(!rec.frames||!rec.frames.length)throw new Error('В записи нет кадров');startReplay(rec)}
+  catch(e){toast('Не удалось открыть: '+e.message)}
+};
+function startReplay(rec){
+  leaveOnline();bgTicker(false);
+  REPLAY={rec,t:rec.frames[0][0],i:0,playing:true,speed:1,prevX:{}};
+  S.mode=rec.mode&&rec.mode!=='null'?rec.mode:'local';S.me=rec.me;hostCode=rec.room;resetLevel();S.started=true;
+  for(const id of ['ovMenu','ovLobby','ovEnd','ovLog'])$(id).hidden=true;
+  $('rp').hidden=false;$('dbg').hidden=true;
+  $('rpSlider').min=rec.frames[0][0];$('rpSlider').max=rec.frames[rec.frames.length-1][0];
+  log('Просмотр записи:',rec.build,rec.mode,'кадров',rec.frames.length);
+  seek(REPLAY.t);
+}
+function stopReplay(){REPLAY=null;$('rp').hidden=true;toMenu()}
+function replayTick(){
+  const R=REPLAY,F=R.rec.frames,end=F[F.length-1][0];
+  if(R.playing){R.t+=1000/60*R.speed;if(R.t>=end){R.t=end;R.playing=false}seek(R.t,true)}
+}
+function seek(t,fromTick){
+  const R=REPLAY,F=R.rec.frames;let lo=0,hi=F.length-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(F[m][0]<=t)lo=m;else hi=m-1}
+  R.t=t;if(R.i!==lo||!fromTick){R.i=lo;applyFrame(F[lo])}
+  if(!fromTick||frameN%6===0)rpUi();
+}
+function applyFrame(f){
+  const R=REPLAY;S.ep=f[1];
+  const setH=(t,x,y,fl)=>{const h=S.heroes[t];if(x==null){h.alive=false;return}
+    const px=R.prevX[t];if(px!=null&&Math.abs(x-px)>.2){h.face=x>px?1:-1;h.walk+=Math.abs(x-px)*.12}R.prevX[t]=x;
+    h.x=x;h.y=y;h.alive=!!(fl&1);h.onGround=!!(fl&2);h.atExit=!!(fl&4)};
+  setH('magma',f[2],f[3],f[4]);setH('ice',f[5],f[6],f[7]);
+  LEVERS.forEach((l,k)=>S.levers[l.id]=!!(f[12]>>k&1));pendingLever={};
+  BUTTONS.forEach((b,k)=>pressed[b.id]=!!(f[13]>>k&1));
+  S.plats.forEach((p,k)=>{const ny=f[14][k];p.moving=Math.abs(ny-p.y)>.05;p.y=ny});
+  S.gems=new Set(GEMS.filter((g,k)=>f[15]>>k&1).map(g=>g.id));
+  S.dead=f[16]&1?'magma':f[16]&2?'ice':null;S.won=!!(f[16]&4);
+  remote.rtt=f[17]<0?null:f[17];S.time=f[18];
+  R.ghost=f[9]!=null?{x:f[9],y:f[10]}:null;
+}
+const arrows=(b,o)=>((b>>o&1)?'←':'')+((b>>o&2)?'→':'')+((b>>o&4)?'↑':'')||'—';
+function rpUi(){
+  const R=REPLAY,F=R.rec.frames,f=F[R.i],t=f[0];
+  $('rpSlider').value=t;$('rpPlay').textContent=R.playing?'Пауза':'Играть';
+  const ev=R.rec.events.filter(e=>Math.abs(e[0]-t)<=500).slice(0,14).map(e=>`  ${(e[0]/1000).toFixed(2).padStart(7)} с ${({i:'↓ вход',o:'↑ исход',l:'• игра'})[e[1]]} ${e[2]} ${JSON.stringify(e[3])}`);
+  const st=f[16],flags=[st&1?'погиб Уголёк':'',st&2?'погибла Льдинка':'',st&4?'победа':'',st&16?'напарник свернул вкладку':'',st&64?'своя вкладка скрыта':'',st&32?'':'нет напарника'].filter(Boolean).join(', ');
+  $('rpInfo').textContent=
+`Запись ${R.rec.build} · ${({host:'хост',guest:'гость',local:'локально'})[R.rec.mode]||R.rec.mode} · комната ${R.rec.room||'—'}
+Время ${(t/1000).toFixed(2)} с · кадр ${R.i+1}/${F.length} · попытка ${f[1]} · пинг ${f[17]<0?'?':f[17]+' мс'} · игровой таймер ${fmt(f[18])}
+Уголёк: ${f[2]==null?'нет данных':f[2]+', '+f[3]} · ввод ${arrows(f[8],0)}   Льдинка: ${f[5]==null?'нет данных':f[5]+', '+f[6]} · ввод ${arrows(f[8],3)}
+Сырая позиция напарника: ${f[9]==null?'—':f[9]+', '+f[10]+(f[11]>=0?' (на платформе '+f[11]+')':'')} — пунктирная рамка на поле
+Рычаги ${LEVERS.map((l,k)=>l.id+'='+(f[12]>>k&1)).join(' ')} · кнопки ${BUTTONS.map((b,k)=>b.id+'='+(f[13]>>k&1)).join(' ')} · платформы ${PLATS.map((p,k)=>p.id+'='+f[14][k]).join(' ')}
+${flags?'Состояние: '+flags+'\n':''}События ±0.5 с:
+${ev.join('\n')||'  нет'}`;
+}
+$('rpSlider').oninput=e=>{REPLAY&&(REPLAY.playing=false,seek(+e.target.value))};
+$('rpPlay').onclick=()=>{if(!REPLAY)return;const F=REPLAY.rec.frames;if(!REPLAY.playing&&REPLAY.t>=F[F.length-1][0])REPLAY.t=F[0][0];REPLAY.playing=!REPLAY.playing;rpUi()};
+const stepFrame=d=>{if(!REPLAY)return;const F=REPLAY.rec.frames,i=Math.max(0,Math.min(F.length-1,REPLAY.i+d));REPLAY.playing=false;seek(F[i][0])};
+$('rpBack').onclick=()=>stepFrame(-1);$('rpFwd').onclick=()=>stepFrame(1);
+$('rpSpeed').onchange=e=>{if(REPLAY)REPLAY.speed=+e.target.value};
+$('rpCopy').onclick=()=>copyText($('rpInfo').textContent,'Кадр скопирован',$('rpIn'));
+$('rpExit').onclick=stopReplay;
+$('dbgCopy').onclick=()=>copyText($('dbgT').innerText,'Панель скопирована');
+
 // ================== Отладочная панель сети ==================
 let dbgOn=null; // null — автоматически (показывать при онлайн-соединении), true/false — выбор игрока
 addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){dbgOn=!dbgVisible();renderDbg()}});
-const dbgVisible=()=>dbgOn??(!!(S.mode&&S.mode!=='local'&&peer));
+const dbgVisible=()=>!REPLAY&&(dbgOn??(!!(S.mode&&S.mode!=='local'&&peer)));
 const kb=b=>(b/1024).toFixed(1)+' КБ/с';
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 async function pollRtc(){
@@ -877,14 +1055,13 @@ function renderDbg(){
   x.fillStyle='rgba(233,224,198,.7)';x.font='10px monospace';x.fillText('пинг, макс '+Math.round(mx)+' мс',4,10);
 }
 let acc=0,last=performance.now();
+function pump(now){acc+=Math.min(250,now-last);last=now;while(acc>=1000/60){tick();acc-=1000/60}}
 function frame(now){
   NS.fr++;if(now-NS.sec>=1000)dbgSecond(now);
-  acc+=Math.min(200,now-last);last=now;
-  while(acc>=1000/60){tick();acc-=1000/60}
-  draw(now);requestAnimationFrame(frame);
+  pump(now);draw(now);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__g={S,remote,keys,NS,get net(){return net},get peer(){return peer},tick};
+window.__g={S,remote,keys,NS,REC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
 }
 </script>
 </body>
