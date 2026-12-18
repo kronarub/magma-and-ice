@@ -60,6 +60,7 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
 #rp{margin-top:10px;background:#0f0d08;border:1px solid rgba(111,214,255,.4);border-radius:10px;padding:10px}
 #rp select{min-height:36px;border-radius:10px;background:#14110b;color:var(--ink);border:1px solid var(--line);padding:0 8px;font-size:16px}
 #rpSlider{width:100%;margin:10px 0 4px;accent-color:var(--ice)}
+#rpChart{display:block;width:100%;height:110px;margin:2px 0 8px;background:#0a0905;border-radius:6px}
 #rpInfo{margin:0;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#e9e0c6;white-space:pre-wrap;max-height:220px;overflow:auto}
 #dbg b{color:#ffe3a6;font-weight:600}#dbg .ok{color:#8fe388}#dbg .warn{color:#ffcf5a}#dbg .bad{color:#ff7a6a}
 #dbg[hidden]{display:none}#dbgT{flex:1 1 420px}#dbgC{display:block;width:240px;height:40px}
@@ -108,7 +109,7 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
   <div class="ov" id="ovLog" hidden>
     <div class="card" style="width:min(860px,100%);text-align:left">
       <h2>Отладка</h2>
-      <p class="small">Журнал — события подключения. Запись игры — последние 90 секунд: позиции и ввод героев, рычаги, кнопки, платформы, сетевые сообщения и сам журнал. Паролей и личных данных там нет, код комнаты есть.</p>
+      <p class="small">Журнал — события подключения. Запись игры — последние 90 секунд: позиции и ввод героев, рычаги, кнопки, платформы, сетевые сообщения, посекундная сетевая статистика (пинг, джиттер, трафик, маршрут, возраст снимков, экстраполяция, расхождения) и сам журнал. Паролей и личных данных там нет, код комнаты есть.</p>
       <textarea id="logText" readonly spellcheck="false" aria-label="Журнал"></textarea>
       <div class="wrap" style="margin-top:10px"><button class="btn" id="bLogCopy">Скопировать журнал</button><button class="btn" id="bRecCopy">Скопировать запись игры</button><button class="btn g" id="bRecSave">Скачать запись (.json)</button></div>
       <p class="small" id="recInfo"></p>
@@ -132,6 +133,7 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
    <select id="rpSpeed" aria-label="Скорость"><option value="0.25">×0.25</option><option value="0.5">×0.5</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option></select>
    <button class="btn g mini" id="rpCopy">Скопировать кадр</button><button class="btn g mini" id="rpExit">Закрыть запись</button></div>
    <input type="range" id="rpSlider" min="0" max="1000" value="0" aria-label="Позиция в записи">
+   <canvas id="rpChart" width="1200" height="110" aria-label="Сетевая статистика записи"></canvas>
    <pre id="rpInfo"></pre>
  </div>
 </div>
@@ -155,9 +157,9 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.6';
+const BUILD='2026-12-18.7';
 let REPLAY=null; // просмотр записи
-const REC={f:[],e:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
+const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
 const LOG=[],T0=performance.now();
 const fmtv=x=>typeof x==='string'?x:x instanceof Error?x.name+': '+x.message:JSON.stringify(x);
@@ -865,9 +867,23 @@ function draw(t){
 // ================== Запись игры и просмотр ==================
 // Кадр (20 в секунду): [t мс, попытка, Уголёк x,y,флаги, Льдинка x,y,флаги, ввод, напарник-сырой x,y,платформа,
 //   рычаги(биты), кнопки(биты), [y платформ], самоцветы(биты), состояние(биты), пинг, игровое время]
-const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames'];
+const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf'];
+// Сетевая статистика раз в секунду — всё, что показывает отладочная панель
+const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer'];
+const jitterMs=()=>{const g=NS.gaps;if(!g.length)return null;const m=g.reduce((a,b)=>a+b,0)/g.length;return g.reduce((a,b)=>a+Math.abs(b-m),0)/g.length};
+const snapAge=()=>S.mode==='guest'&&NS.stT?Math.round(performance.now()-NS.stT):-1;
+function recStat(){
+  if(REPLAY||!S.mode)return;
+  const r=NS.rtc&&!NS.rtc.err?NS.rtc:null,j=jitterMs(),sa=snapAge(),k=v=>v==null?null:r1(v/1024);
+  REC.s.push([rtNow(),remote.rtt!=null?Math.round(remote.rtt):null,r&&r.rtt!=null?Math.round(r.rtt):null,j!=null?r1(j):null,
+    k(NS.r.outB),k(NS.r.inB),Math.round(NS.r.outM),Math.round(NS.r.inM),r?k(r.up):null,r?k(r.down):null,r&&r.bw?r1(r.bw/1e6):null,
+    r&&r.lt?`${r.lt}/${r.proto}↔${r.rt}`:null,r?r.state||null:null,r1(NS.stRate),sa<0?null:sa,
+    Math.round(NS.platDiff),Math.round(NS.platDiffMax),NS.corrN,NS.leverHold,NS.extrapPct,remote.buf.length,NS.seqSkip,NS.fps,
+    document.hidden?1:0,remote.hidden?1:0,peer?1:0]);
+  if(REC.s.length>200)REC.s.splice(0,50);
+}
 const rtNow=()=>Math.round(performance.now()-REC.t0);
-function recReset(){REC.f.length=0;REC.e.length=0;REC.t0=performance.now()}
+function recReset(){REC.f.length=0;REC.e.length=0;REC.s.length=0;REC.t0=performance.now();NS.corrN=NS.leverHold=NS.seqSkip=0;NS.platDiffMax=0}
 function recEvent(dir,n,d){
   if(REPLAY||n==='pos'||(n==='ev'&&d&&(d.t==='ping'||d.t==='pong')))return;
   REC.e.push([rtNow(),dir,n,d]);if(REC.e.length>6000)REC.e.splice(0,1000);
@@ -883,7 +899,8 @@ function recFrame(){
     L?L.x:null,L?L.y:null,L?(L.p??-1):-1,
     bits(LEVERS,l=>leverState(l.id)),bits(BUTTONS,b=>pressed[b.id]),S.plats.map(p=>r1(p.y)),
     bits(GEMS,g=>S.gems.has(g.id)),(S.dead==='magma'?1:0)|(S.dead==='ice'?2:0)|(S.won?4:0)|(S.started?8:0)|(remote.hidden?16:0)|(peer?32:0)|(document.hidden?64:0),
-    remote.rtt!=null?Math.round(remote.rtt):-1,S.time]);
+    remote.rtt!=null?Math.round(remote.rtt):-1,S.time,
+    snapAge(),remote.buf.length&&performance.now()-100>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length]);
   if(REC.f.length>REC_MAX+200)REC.f.splice(0,200);
 }
 function recExport(){
@@ -892,7 +909,7 @@ function recExport(){
     started:new Date(Date.now()-(performance.now()-REC.t0)).toISOString(),hz:20,ua:navigator.userAgent,
     fields:FIELDS,inputBits:'0-2 Уголёк l,r,j; 3-5 Льдинка l,r,j',stateBits:'1 погиб Уголёк, 2 погибла Льдинка, 4 победа, 8 старт, 16 напарник свернул вкладку, 32 есть напарник, 64 своя вкладка скрыта',
     levers:LEVERS.map(l=>l.id),buttons:BUTTONS.map(b=>b.id),plats:PLATS.map(p=>p.id),gems:GEMS.map(g=>g.id),
-    frames:f,events:REC.e.filter(e=>e[0]>=from-2000),log:LOG.slice()};
+    frames:f,events:REC.e.filter(e=>e[0]>=from-2000),statFields:STAT_FIELDS,stats:REC.s.filter(x=>x[0]>=from-2000),log:LOG.slice()};
 }
 async function pack(obj){
   const txt=JSON.stringify(obj);
@@ -914,7 +931,7 @@ async function copyText(txt,okMsg,fallbackEl){
   try{await navigator.clipboard.writeText(txt);toast(okMsg)}
   catch{const ta=fallbackEl||$('logText');ta.value=txt;ta.focus();ta.select();toast('Нажмите Ctrl+C, чтобы скопировать')}
 }
-function recSummary(){const f=REC.f.slice(-REC_MAX);return f.length?`В записи сейчас ${((f[f.length-1][0]-f[0][0])/1000).toFixed(0)} с игры, ${f.length} кадров, ${REC.e.length} событий.`:'Запись пуста: начните игру, и она пойдёт автоматически.'}
+function recSummary(){const f=REC.f.slice(-REC_MAX);return f.length?`В записи сейчас ${((f[f.length-1][0]-f[0][0])/1000).toFixed(0)} с игры: ${f.length} кадров, ${REC.e.length} событий, ${REC.s.length} секунд сетевой статистики.`:'Запись пуста: начните игру, и она пойдёт автоматически.'}
 $('bRecCopy').onclick=async()=>{const t=await pack(recExport());log('Запись скопирована, символов:',t.length);copyText(t,`Запись скопирована (${Math.round(t.length/1024)} КБ текста)`)};
 $('bRecSave').onclick=()=>{
   try{const rec=recExport(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(rec)],{type:'application/json'}));
@@ -962,8 +979,32 @@ function applyFrame(f){
   R.ghost=f[9]!=null?{x:f[9],y:f[10]}:null;
 }
 const arrows=(b,o)=>((b>>o&1)?'←':'')+((b>>o&2)?'→':'')+((b>>o&4)?'↑':'')||'—';
+function statAt(rec,t){const S2=rec.stats||[];let best=null;for(const x of S2){if(x[0]<=t)best=x;else break}return best}
+function rpChart(){ // графики по всей записи: пинг, джиттер, возраст снимка, экстраполяция; красным — нет напарника или вкладка скрыта
+  const R=REPLAY,c=$('rpChart'),x=c.getContext('2d'),W2=c.width,H2=c.height,F=R.rec.frames,st=R.rec.stats||[];
+  const t0=F[0][0],t1=F[F.length-1][0]||1,X=t=>(t-t0)/(t1-t0||1)*W2;
+  x.clearRect(0,0,W2,H2);
+  for(const s2 of st)if(!s2[25]||s2[23]||s2[24]){x.fillStyle=s2[25]?'rgba(255,170,60,.18)':'rgba(255,80,60,.22)';x.fillRect(X(s2[0]-1000),0,Math.max(2,X(s2[0])-X(s2[0]-1000)),H2)}
+  const vals=st.flatMap(s2=>[s2[1],s2[3],s2[14]]).filter(v=>v!=null),mx=Math.max(100,...vals);
+  const line=(idx,col,scale)=>{x.strokeStyle=col;x.lineWidth=2;x.beginPath();let first=true;
+    for(const s2 of st){const v=s2[idx];if(v==null){first=true;continue}const px=X(s2[0]),py=H2-8-(scale?v/scale:v/mx)*(H2-22);first?x.moveTo(px,py):x.lineTo(px,py);first=false}x.stroke()};
+  line(1,'#ffcf5a');line(3,'#ff7a2e');line(14,'#c09bff');line(19,'rgba(111,214,255,.8)',100);
+  for(const e of R.rec.events){if(e[1]!=='l')continue;const col={die:'#ff5a4a',restart:'#ffffff',lever:'#c09bff',win:'#8fe388',gem:'#ffd08a'}[e[2]];if(!col)continue;x.fillStyle=col;x.fillRect(X(e[0])-1,H2-6,3,6)}
+  x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.moveTo(X(R.t)+.5,0);x.lineTo(X(R.t)+.5,H2);x.stroke();
+  x.font='12px monospace';const leg=[['пинг','#ffcf5a'],['джиттер','#ff7a2e'],['возраст снимка','#c09bff'],['экстраполяция %','#6fd6ff']];let lx=6;
+  for(const [n,col] of leg){x.fillStyle=col;x.fillRect(lx,6,10,3);x.fillStyle='rgba(233,224,198,.85)';x.fillText(n,lx+14,12);lx+=x.measureText(n).width+30}
+  x.fillText('шкала до '+Math.round(mx)+' мс',W2-150,12);
+  if(!st.length){x.fillStyle='rgba(233,224,198,.7)';x.fillText('В этой записи нет сетевой статистики (локальная игра или старая сборка)',6,H2/2)}
+}
 function rpUi(){
-  const R=REPLAY,F=R.rec.frames,f=F[R.i],t=f[0];
+  const R=REPLAY,F=R.rec.frames,f=F[R.i],t=f[0];rpChart();
+  const s2=statAt(R.rec,t),fv=(v,u='')=>v==null?'?':v+u;
+  const net=s2?`Сеть (секунда до ${(s2[0]/1000).toFixed(0)} с): пинг ${fv(s2[1],' мс')} · RTT WebRTC ${fv(s2[2],' мс')} · джиттер ${fv(s2[3],' мс')} · маршрут ${s2[11]||'?'} (${s2[12]||'?'})
+  Трафик игры ↑ ${fv(s2[4],' КБ/с')} (${s2[6]} сообщ/с) ↓ ${fv(s2[5],' КБ/с')} (${s2[7]} сообщ/с) · канал WebRTC ↑ ${fv(s2[8],' КБ/с')} ↓ ${fv(s2[9],' КБ/с')} · пропускная ${fv(s2[10],' Мбит/с')}
+  Мир: снимков ${s2[13]}/с, возраст ${fv(s2[14],' мс')} · расхождение платформ ${s2[15]} px (макс ${s2[16]}) · коррекций ${s2[17]} · удержаний рычага ${s2[18]}
+  Напарник: экстраполяция ${s2[19]}% · буфер ${s2[20]} · пропуски seq ${s2[21]} · FPS ${s2[22]}${s2[23]?' · СВОЯ ВКЛАДКА СКРЫТА':''}${s2[24]?' · НАПАРНИК СВЕРНУЛ ВКЛАДКУ':''}${s2[25]?'':' · НЕТ НАПАРНИКА'}
+`:'Сеть: статистики на этот момент нет\n';
+  const fr=f.length>19?`Кадр: возраст снимка ${f[19]<0?'—':f[19]+' мс'} · ${f[20]?'ЭКСТРАПОЛЯЦИЯ (пакеты не успевают)':'интерполяция'} · буфер ${f[21]}\n`:'';
   $('rpSlider').value=t;$('rpPlay').textContent=R.playing?'Пауза':'Играть';
   const ev=R.rec.events.filter(e=>Math.abs(e[0]-t)<=500).slice(0,14).map(e=>`  ${(e[0]/1000).toFixed(2).padStart(7)} с ${({i:'↓ вход',o:'↑ исход',l:'• игра'})[e[1]]} ${e[2]} ${JSON.stringify(e[3])}`);
   const st=f[16],flags=[st&1?'погиб Уголёк':'',st&2?'погибла Льдинка':'',st&4?'победа':'',st&16?'напарник свернул вкладку':'',st&64?'своя вкладка скрыта':'',st&32?'':'нет напарника'].filter(Boolean).join(', ');
@@ -972,7 +1013,7 @@ function rpUi(){
 Время ${(t/1000).toFixed(2)} с · кадр ${R.i+1}/${F.length} · попытка ${f[1]} · пинг ${f[17]<0?'?':f[17]+' мс'} · игровой таймер ${fmt(f[18])}
 Уголёк: ${f[2]==null?'нет данных':f[2]+', '+f[3]} · ввод ${arrows(f[8],0)}   Льдинка: ${f[5]==null?'нет данных':f[5]+', '+f[6]} · ввод ${arrows(f[8],3)}
 Сырая позиция напарника: ${f[9]==null?'—':f[9]+', '+f[10]+(f[11]>=0?' (на платформе '+f[11]+')':'')} — пунктирная рамка на поле
-Рычаги ${LEVERS.map((l,k)=>l.id+'='+(f[12]>>k&1)).join(' ')} · кнопки ${BUTTONS.map((b,k)=>b.id+'='+(f[13]>>k&1)).join(' ')} · платформы ${PLATS.map((p,k)=>p.id+'='+f[14][k]).join(' ')}
+${fr}${net}Рычаги ${LEVERS.map((l,k)=>l.id+'='+(f[12]>>k&1)).join(' ')} · кнопки ${BUTTONS.map((b,k)=>b.id+'='+(f[13]>>k&1)).join(' ')} · платформы ${PLATS.map((p,k)=>p.id+'='+f[14][k]).join(' ')}
 ${flags?'Состояние: '+flags+'\n':''}События ±0.5 с:
 ${ev.join('\n')||'  нет'}`;
 }
@@ -1023,11 +1064,11 @@ function dbgSecond(now){ // раз в секунду: скорости, джит
   NS.extrapPct=NS.interpN?Math.round(NS.extrap/NS.interpN*100):0;NS.extrap=NS.interpN=0;
   if(now-NS.lastDiffReset>10000){NS.platDiffMax=NS.platDiff;NS.lastDiffReset=now}
   NS.rttHist.push(remote.rtt);if(NS.rttHist.length>60)NS.rttHist.shift();
-  pollRtc();renderDbg();
+  pollRtc();recStat();renderDbg();
 }
 function renderDbg(){
   const el=$('dbg'),on=dbgVisible();el.hidden=!on;if(!on)return;
-  const g=NS.gaps,mean=g.length?g.reduce((a,b)=>a+b,0)/g.length:0,jit=g.length?g.reduce((a,b)=>a+Math.abs(b-mean),0)/g.length:null;
+  const jit=jitterMs();
   const r=NS.rtc,lines=[];
   const transport=qs.get('net')==='bc'?'BroadcastChannel (тест в одном браузере)':'WebRTC P2P';
   if(!S.mode||S.mode==='local'){lines.push('<b>Сеть</b>: локальная игра, соединения нет');}
@@ -1055,10 +1096,9 @@ function renderDbg(){
   x.fillStyle='rgba(233,224,198,.7)';x.font='10px monospace';x.fillText('пинг, макс '+Math.round(mx)+' мс',4,10);
 }
 let acc=0,last=performance.now();
-function pump(now){acc+=Math.min(250,now-last);last=now;while(acc>=1000/60){tick();acc-=1000/60}}
+function pump(now){if(now-NS.sec>=1000)dbgSecond(now);acc+=Math.min(250,now-last);last=now;while(acc>=1000/60){tick();acc-=1000/60}}
 function frame(now){
-  NS.fr++;if(now-NS.sec>=1000)dbgSecond(now);
-  pump(now);draw(now);requestAnimationFrame(frame);
+  NS.fr++;pump(now);draw(now);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 window.__g={S,remote,keys,NS,REC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
