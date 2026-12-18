@@ -162,14 +162,15 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.9';
+const BUILD='2026-12-18.10';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
 const LOG=[],T0=performance.now();
 const fmtv=x=>typeof x==='string'?x:x instanceof Error?x.name+': '+x.message:JSON.stringify(x);
 function log(...a){
-  const line='['+((performance.now()-T0)/1000).toFixed(2).padStart(7)+'s] '+a.map(fmtv).join(' ');
+  const d=new Date(),wc=d.toTimeString().slice(0,8)+'.'+String(d.getMilliseconds()).padStart(3,'0'); // абсолютное время — чтобы сопоставлять журналы хоста и гостя
+  const line='['+wc+' +'+((performance.now()-T0)/1000).toFixed(2).padStart(6)+'s] '+a.map(fmtv).join(' ');
   LOG.push(line);if(LOG.length>1500)LOG.splice(0,300);
   console.log('[magma-ice]',line);
   const ta=document.getElementById('logText');if(ta&&!document.getElementById('ovLog').hidden){ta.value=LOG.join('\n');ta.scrollTop=1e9}
@@ -414,12 +415,41 @@ let net=null,peer=null,hostCode=null,joinTimer=null;
 const withLag=f=>LAG?(d,id)=>setTimeout(()=>f(d,id),LAG+Math.random()*LAG*.4):f;
 const RS=['CONNECTING','OPEN','CLOSING','CLOSED'];
 let relayTimer=null;
+// Перехват трафика сигнальных релеев: считаем сообщения и ловим отказы (OK false, NOTICE, CLOSED, AUTH)
+const RELAY={};let wsTapped=false;
+function tapWebSocket(){
+  if(wsTapped||typeof WebSocket==='undefined')return;wsTapped=true;
+  const Orig=WebSocket;
+  const short=u=>String(u).replace(/^wss?:\/\//,'').replace(/\/$/,'');
+  class TappedWS extends Orig{
+    constructor(url,proto){
+      super(url,proto);const k=short(url),r=RELAY[k]||(RELAY[k]={out:0,in:0,rej:0,notes:0,opens:0,closes:0});
+      this.addEventListener('open',()=>{r.opens++});
+      this.addEventListener('close',e=>{r.closes++;if(r.closes<=3)log('Релей',k,'закрыл соединение: код',e.code,e.reason||'')});
+      this.addEventListener('error',()=>{if(r.closes<=3)log('Релей',k,': ошибка WebSocket')});
+      this.addEventListener('message',e=>{
+        r.in++;
+        if(typeof e.data!=='string'||e.data.length>4000)return;
+        let m;try{m=JSON.parse(e.data)}catch{return}
+        if(!Array.isArray(m))return;
+        if(m[0]==='OK'&&m[2]===false){r.rej++;if(r.rej<=5)log('Релей',k,'ОТКЛОНИЛ сообщение:',m[3]||'(без причины)')}
+        else if(m[0]==='NOTICE'){r.notes++;if(r.notes<=5)log('Релей',k,'NOTICE:',String(m[1]).slice(0,160))}
+        else if(m[0]==='CLOSED'){log('Релей',k,'закрыл подписку:',String(m[2]||'').slice(0,160))}
+        else if(m[0]==='AUTH'){if(!r.auth){r.auth=1;log('Релей',k,'требует авторизацию (AUTH) — для анонимной игры он бесполезен')}}
+      });
+    }
+    send(d){const k=short(this.url);if(RELAY[k])RELAY[k].out++;return super.send(d)}
+  }
+  try{globalThis.WebSocket=TappedWS;log('Перехват трафика релеев включён')}catch(e){log('Перехват релеев не удался',e)}
+}
+const relayCounts=()=>Object.entries(RELAY).map(([k,r])=>`${k} ↑${r.out} ↓${r.in}`+(r.rej?` отказов ${r.rej}`:'')).join(', ');
 function watchRelays(getRelaySockets){ // состояние сигнальных релеев: логируем только изменения
   let prev='',n=0;clearInterval(relayTimer);
   relayTimer=setInterval(()=>{
     let socks={};try{socks=getRelaySockets()||{}}catch(e){log('getRelaySockets ошибка',e)}
     const st=Object.entries(socks).map(([u,w])=>u.replace(/^wss?:\/\//,'')+'='+(RS[w&&w.readyState]??'?')).sort().join(', ');
     if(st!==prev){log('Релеи ('+Object.keys(socks).length+'):',st||'нет сокетов');prev=st}
+    if(n%5===4)log('Трафик релеев (сообщений):',relayCounts()||'нет');
     if(++n===10){const open=Object.values(socks).filter(w=>w&&w.readyState===1).length;log('Итог через 20 с: открыто релеев',open,'из',Object.keys(socks).length)}
   },2000);
 }
@@ -487,7 +517,17 @@ const DiagPC=typeof RTCPeerConnection==='undefined'?null:class extends RTCPeerCo
     this.addEventListener('icecandidate',e=>{if(e.candidate&&e.candidate.candidate){const k=candType(e.candidate.candidate)+'/'+candProto(e.candidate.candidate);this._loc[k]=(this._loc[k]||0)+1}else if(!e.candidate)log(`PC#${id}: свои кандидаты:`,this._loc)});
     this.addEventListener('icecandidateerror',e=>{if(this._errs++<6)log(`PC#${id}: ошибка ICE-сервера ${e.url||''} — код ${e.errorCode} ${e.errorText||''}`)});
     this.addEventListener('iceconnectionstatechange',()=>{const st=this.iceConnectionState;log(`PC#${id}: ICE ${st}`);if(st==='failed')this._fail()});
-    this.addEventListener('connectionstatechange',()=>{if(this.connectionState==='connected')selectedPair(this).then(x=>log(`PC#${id}: маршрут ${x}`)).catch(()=>{})});
+    this.addEventListener('connectionstatechange',()=>{log(`PC#${id}: connection ${this.connectionState}`);if(this.connectionState==='connected'){this._ok=true;selectedPair(this).then(x=>log(`PC#${id}: маршрут ${x}`)).catch(()=>{})}});
+    this.addEventListener('signalingstatechange',()=>log(`PC#${id}: сигнализация ${this.signalingState}`+(this.signalingState==='stable'?' (обмен offer/answer завершён)':'')));
+  }
+  close(){
+    if(!this._ok&&!this._sum){this._sum=1;
+      const noAns=this.signalingState==='have-local-offer';
+      log(`PC#${this._id}: закрыто без соединения. Сигнализация ${this.signalingState}, ICE ${this.iceConnectionState}. Свои кандидаты:`,this._loc,'| кандидаты напарника:',this._rem);
+      if(noAns)log(`PC#${this._id}: ответ (answer) от напарника так и не пришёл — сигнал потерялся в релеях`);
+      else if(!Object.keys(this._rem).length)log(`PC#${this._id}: от напарника не пришло ни одного сетевого кандидата — сигнал потерялся в релеях`);
+    }
+    return super.close();
   }
   _rc(l){if(!l)return;const k=candType(l)+'/'+candProto(l);this._rem[k]=(this._rem[k]||0)+1}
   setRemoteDescription(d){try{(d&&d.sdp||'').split(/\r?\n/).filter(l=>l.startsWith('a=candidate')).forEach(l=>this._rc(l))}catch{}return super.setRemoteDescription(d)}
@@ -525,12 +565,13 @@ $('bTurnTest').onclick=async()=>{
 };
 }
 async function trysteroNet(code){
+  tapWebSocket();
   const t=performance.now();log('Загрузка Trystero:',TRYSTERO);
   let mod;
   try{mod=await import(TRYSTERO)}catch(e){log('Trystero НЕ загрузился',e);throw e}
   log('Trystero загружен за',Math.round(performance.now()-t),'мс');
   if(mod.defaultRelayUrls)log('Релеи по умолчанию:',mod.defaultRelayUrls.length,'шт.');
-  const turn=loadTurn(),cfg={appId:APP_ID,identity:'none'};
+  const turn=loadTurn(),cfg={appId:APP_ID,identity:'none',relayConfig:{redundancy:6}}; // больше релеев — меньше шанс, что сигнал потеряется
   if(DiagPC)cfg.rtcPolyfill=DiagPC;
   if(turn)cfg.turnConfig=turn;
   log(turn?`TURN из настроек: ${turn.length} записей`:'TURN не настроен (только STUN)');
