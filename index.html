@@ -191,7 +191,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.16';
+const BUILD='2026-12-18.17';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -256,7 +256,7 @@ const OTHER={magma:'ice',ice:'magma'};
 const S={mode:null,me:null,ep:0,heroes:{},levers:{},gems:new Set(),plats:[],time:0,won:false,dead:null,deadT:0,started:false};
 let pendingLever={};        // предсказанные гостем переключения рычагов
 let dirty=false,frameN=0,seq=0;
-const remote={buf:[],last:null,seq:-1,hidden:false,rtt:null};
+const remote={buf:[],last:null,seq:-1,hidden:false,rtt:null,off:null}; // off — оценка смещения часов напарника (мин. задержка)
 const particles=[];
 function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
 function resetLevel(){
@@ -323,7 +323,7 @@ function updatePlats(){
 }
 function setLever(id,on){
   if(S.mode==='guest'){
-    pendingLever[id]={v:on,until:performance.now()+700};
+    pendingLever[id]={v:on,until:performance.now()+Math.max(700,(remote.rtt||0)*2.5+250)}; // держим, пока хост не мог успеть ответить
     net&&net.send('ev',{t:'lever',id,v:on,ep:S.ep},peer);
   }else{S.levers[id]=on;dirty=true}
   recEvent('l','lever',{id,on});
@@ -440,6 +440,7 @@ function tick(){
 // или BroadcastChannel для теста в двух вкладках (?net=bc). ?lag=120 — искусственная задержка.
 const qs=new URLSearchParams(location.search);
 const LAG=+qs.get('lag')||0;
+const LOSS=(+qs.get('loss')||0)/100; // ?loss=5 — имитация потери 5% пакетов позиций (только в тестовом режиме ?net=bc)
 let net=null,peer=null,hostCode=null,joinTimer=null;
 const withLag=f=>LAG?(d,id)=>setTimeout(()=>f(d,id),LAG+Math.random()*LAG*.4):f;
 const RS=['CONNECTING','OPEN','CLOSING','CLOSED'];
@@ -646,7 +647,7 @@ async function trysteroNet(code){
 }
 const MSG={in:{},out:{}};
 // NS — сетевая статистика для отладочной панели (окно 1 секунда)
-const NS={inB:0,outB:0,inM:0,outM:0,r:{inB:0,outB:0,inM:0,outM:0},gaps:[],lastPosT:0,seqSkip:0,stT:0,stN:0,stRate:0,
+const NS={late:[],fastPings:0,inB:0,outB:0,inM:0,outM:0,r:{inB:0,outB:0,inM:0,outM:0},gaps:[],lastPosT:0,seqSkip:0,stT:0,stN:0,stRate:0,
   platDiff:0,platDiffMax:0,corrN:0,leverHold:0,extrap:0,interpN:0,rtc:null,rtcPrev:null,rttHist:[],fps:0,fr:0,sec:performance.now(),lastDiffReset:performance.now()};
 const sz=d=>{try{return JSON.stringify(d).length+12}catch{return 0}};
 const countIn=(n,d)=>{recEvent('i',n,d);if(!MSG.in[n])log('Первое входящее сообщение:',n);MSG.in[n]=(MSG.in[n]||0)+1;NS.inM++;NS.inB+=sz(d)};
@@ -664,29 +665,71 @@ function bcNet(code){
   setTimeout(()=>bc.postMessage({k:'$hi',from:id}),30);
   addEventListener('pagehide',()=>bc.postMessage({k:'$bye',from:id}));
   return{
-    send:(n,d,to)=>{countOut(n,d);bc.postMessage({k:n,d,from:id,to:to||null})},
+    send:(n,d,to)=>{countOut(n,d);if(n==='pos'&&LOSS&&Math.random()<LOSS)return;bc.postMessage({k:n,d,from:id,to:to||null})},
     on:(n,f)=>{const g=withLag(f);hs[n]=(d,i)=>{countIn(n,d);g(d,i)}},
     onJoin:f=>{onJ=f},onLeave:f=>{onL=f},
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
-function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),tm:S.time,won:S.won,dead:S.dead,st:S.started}}
+function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>p.trig.some(trigOn)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started}}
 function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
+// ---- Быстрый канал: позиции и пинг идут по ненадёжному неупорядоченному каналу (как UDP).
+// Потерянный пакет не держит очередь: следующий пакет несёт 3 последние позиции и закрывает дыру.
+// Рычаги, смерти, снимки мира остаются на надёжном канале Trystero.
+let fast=null;const sentHist=[];
+function setupFast(id){
+  fast=null;
+  const pc=net&&net.pc?net.pc(id):null;
+  if(!pc){log('Быстрый канал: нет RTCPeerConnection — позиции идут по надёжному каналу');return}
+  try{
+    const dc=pc.createDataChannel('mi-pos',{negotiated:true,id:101,ordered:false,maxRetransmits:0});
+    dc.onopen=()=>{fast=dc;log('Быстрый канал открыт: позиции без очереди и повторов (ordered:false, maxRetransmits:0)')};
+    dc.onclose=()=>{if(fast===dc)fast=null;log('Быстрый канал закрыт')};
+    dc.onerror=e=>log('Быстрый канал: ошибка',(e&&e.error&&e.error.message)||'');
+    dc.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}onFast(m)};
+    if(dc.readyState==='open'){fast=dc;log('Быстрый канал открыт сразу')}
+  }catch(e){log('Быстрый канал не создан, остаёмся на надёжном:',e)}
+}
+function sendFast(m){ // true — ушло по быстрому каналу
+  if(fast&&fast.readyState==='open'&&fast.bufferedAmount<64000){try{fast.send(JSON.stringify(m));return true}catch{}}
+  return false;
+}
+function onFast(m){
+  if(m.k==='pos'){countIn('pos',m);handlePos(m)}
+  else if(m.k==='ping'){sendFast({k:'pong',ts:m.ts})}
+  else if(m.k==='pong'){remote.rtt=performance.now()-m.ts;NS.fastPings++}
+}
 function netTick(){
   if(!net||!peer)return;
   if(frameN%2===0){ // своя позиция ~30 раз в секунду
     const h=S.heroes[S.me];
-    net.send('pos',{ep:S.ep,s:seq++,x:Math.round(h.x*10)/10,y:Math.round(h.y*10)/10,vx:Math.round(h.vx*10)/10,f:h.face,g:h.onGround,a:h.alive,e:h.atExit,p:h.standOn&&h.onGround?S.plats.indexOf(h.standOn):-1},peer);
+    sentHist.push({s:seq++,t:Math.round(performance.now()),x:Math.round(h.x*10)/10,y:Math.round(h.y*10)/10,vx:Math.round(h.vx*10)/10,f:h.face,g:h.onGround,a:h.alive,e:h.atExit,p:h.standOn&&h.onGround?S.plats.indexOf(h.standOn):-1});
+    if(sentHist.length>3)sentHist.shift();
+    const pkt={k:'pos',ep:S.ep,list:sentHist};
+    if(sendFast(pkt))countOut('pos',pkt);else net.send('pos',pkt,peer);
   }
   if(S.mode==='host'&&(dirty||frameN%6===0))sendSnapshot(); // мир ~10 раз в секунду + сразу при изменениях
-  if(frameN%60===0)net.send('ev',{t:'ping',ts:performance.now()},peer);
+  if(frameN%60===0){const ts=performance.now();if(!sendFast({k:'ping',ts}))net.send('ev',{t:'ping',ts},peer)}
+}
+function handlePos(m){
+  if(m.ep!==S.ep)return; // пакет от прошлой попытки
+  for(const it of (m.list||[m])){it.ep=m.ep;onRemotePos(it)}
 }
 function onRemotePos(m){
-  if(m.ep!==S.ep||m.s<=remote.seq)return; // старая попытка или устаревший пакет
+  if(m.ep!==S.ep||m.s<=remote.seq)return; // старая попытка или уже полученная позиция (избыточная копия)
   if(remote.seq>=0&&m.s>remote.seq+1)NS.seqSkip+=m.s-remote.seq-1;
   const nowT=performance.now();if(NS.lastPosT){NS.gaps.push(nowT-NS.lastPosT);if(NS.gaps.length>60)NS.gaps.shift()}NS.lastPosT=nowT;
+  // Время на шкале напарника: момент отправки + смещение часов. Смещение — минимум (сейчас − время отправки),
+  // т.е. путь самого быстрого пакета; медленно подтягиваем вверх на случай дрейфа часов или смены маршрута.
+  let tl=nowT;
+  if(m.t!=null){
+    const off=nowT-m.t;
+    remote.off=remote.off==null||off<remote.off?off:remote.off+(off-remote.off)*0.003;
+    tl=m.t+remote.off;
+    NS.late.push(nowT-tl);if(NS.late.length>90)NS.late.shift();
+  }
   remote.seq=m.s;remote.last=m;
-  remote.buf.push({t:performance.now(),x:m.x,y:m.y,vx:m.vx,f:m.f,g:m.g,p:m.p??-1});
+  remote.buf.push({t:tl,x:m.x,y:m.y,vx:m.vx,f:m.f,g:m.g,p:m.p??-1});
   if(remote.buf.length>40)remote.buf.shift();
 }
 function onSnapshot(st){ // гость принимает авторитетный мир хоста
@@ -700,7 +743,9 @@ function onSnapshot(st){ // гость принимает авторитетны
   }
   for(const g of st.gm)S.gems.add(g);
   NS.stT=now;NS.stN++;let md=0;
-  S.plats.forEach((p,i)=>{const d=st.pl[i]-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
+  // Снимок шёл к нам ~половину пинга: досчитываем, куда платформа хоста успела уехать за это время, и сравниваем с этим
+  const lagF=Math.min(30,(remote.rtt!=null?remote.rtt/2:0)/16.7);
+  S.plats.forEach((p,i)=>{const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
   NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
   S.time=st.tm;S.started=st.st;
   if(st.dead&&!S.dead){S.dead=st.dead;if(st.dead===remoteType()&&remote.last)burst(remote.last.x+HW/2,remote.last.y+HH/2,st.dead,28,4),sfx('die')}
@@ -765,8 +810,8 @@ async function startOnline(role,code,isRetry){
     if(peer&&peer!==id){log('Третий игрок',id,'— комната занята');net.send('ev',{t:'full'},id);return}
     if(peer===id)return;
     log('Хост: напарник',id,'принят, старт попытки',S.ep+1);
-    peer=id;S.ep++;resetLevel();S.started=true;
-    net.send('hi',{ep:S.ep,as:S.me},id);sendSnapshot();
+    peer=id;remote.off=null;sentHist.length=0;S.ep++;resetLevel();S.started=true;
+    net.send('hi',{ep:S.ep,as:S.me},id);sendSnapshot();setupFast(id);
     $('ovLobby').hidden=true;toast(`Напарник подключился — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`);
   }
   onWho=(m,id)=>{
@@ -785,13 +830,13 @@ async function startOnline(role,code,isRetry){
     if(S.mode==='host'){S.started=false;showLobbyMsg('Напарник отключился','',true);$('lCode').textContent=code;$('lLink').textContent=link;drawQr(link);setStatus('Ждём нового напарника…')}
     else showLobbyMsg('Хост вышел','Комната закрыта. Попросите новую ссылку или создайте свою.',false);
   });
-  net.on('hi',(m,id)=>{log('Получен hi от',id,m);if(S.mode!=='guest'||peer)return;peer=id;S.me=OTHER[m.as||'magma'];S.started=true;$('ovLobby').hidden=true;log('Гость: играем за',NAME[S.me]);toast(`Подключено — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`)});
+  net.on('hi',(m,id)=>{log('Получен hi от',id,m);if(S.mode!=='guest'||peer)return;peer=id;remote.off=null;sentHist.length=0;setupFast(id);S.me=OTHER[m.as||'magma'];S.started=true;$('ovLobby').hidden=true;log('Гость: играем за',NAME[S.me]);toast(`Подключено — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`)});
   net.on('st',(m,id)=>{if(S.mode==='guest'&&id===peer)onSnapshot(m)});
-  net.on('pos',(m,id)=>{if(id===peer)onRemotePos(m)});
+  net.on('pos',(m,id)=>{if(id===peer)handlePos(m)});
   net.on('ev',onEvent);
 }
 const rawPeers=new Set();let onWho=null;
-function leaveOnline(){clearTimeout(retryTimer);retryTimer=null;if(net){try{net.leave()}catch{}}net=null;peer=null;clearTimeout(joinTimer)}
+function leaveOnline(){try{fast&&fast.close()}catch{}fast=null;clearTimeout(retryTimer);retryTimer=null;if(net){try{net.leave()}catch{}}net=null;peer=null;clearTimeout(joinTimer)}
 
 // ================== Интерфейс ==================
 const $=id=>document.getElementById(id);
@@ -1007,9 +1052,11 @@ function drawHero(type,x,y,face,sq,walk,onG,t){
 function onPlatY(v){const p=v.p>=0&&S.plats[v.p];return p?p.y-HH:v.y}
 // Адаптивная задержка интерполяции: при ровной сети ~80 мс, при скачущей — больше запас, чтобы не уходить в экстраполяцию
 let interpDelay=100;
+const lateP90=()=>{const a=NS.late.slice().sort((x,y)=>x-y);return a.length?a[Math.floor(a.length*.9)]:null};
 function adaptInterp(){
-  const j=jitterMs()??0,ex=NS.extrapPct||0;
-  const target=Math.max(80,Math.min(260,70+j*3+(ex>3?40:0)+(ex>15?40:0)));
+  // нужно: интервал между пакетами (~33 мс) + насколько пакеты опаздывают относительно самого быстрого (p90) + запас
+  const ex=NS.extrapPct||0,l=lateP90(),base=l!=null?45+l:70+(jitterMs()??0)*3;
+  const target=Math.max(70,Math.min(320,base+(ex>3?30:0)+(ex>15?40:0)));
   interpDelay+=(target-interpDelay)*(target>interpDelay?0.6:0.15); // растём быстро, уменьшаемся медленно
 }
 function remoteView(){ // интерполяция с отставанием ~100 мс — движения напарника плавные даже при неровном пинге
@@ -1075,7 +1122,7 @@ function draw(t){
 //   рычаги(биты), кнопки(биты), [y платформ], самоцветы(биты), состояние(биты), пинг, игровое время]
 const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs'];
 // Сетевая статистика раз в секунду — всё, что показывает отладочная панель
-const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer','interpDelayMs'];
+const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer','interpDelayMs','lateP90Ms','fastChannel'];
 const jitterMs=()=>{const g=NS.gaps;if(!g.length)return null;const m=g.reduce((a,b)=>a+b,0)/g.length;return g.reduce((a,b)=>a+Math.abs(b-m),0)/g.length};
 const snapAge=()=>S.mode==='guest'&&NS.stT?Math.round(performance.now()-NS.stT):-1;
 function recStat(){
@@ -1085,7 +1132,7 @@ function recStat(){
     k(NS.r.outB),k(NS.r.inB),Math.round(NS.r.outM),Math.round(NS.r.inM),r?k(r.up):null,r?k(r.down):null,r&&r.bw?r1(r.bw/1e6):null,
     r&&r.lt?`${r.lt}/${r.proto}↔${r.rt}`:null,r?r.state||null:null,r1(NS.stRate),sa<0?null:sa,
     Math.round(NS.platDiff),Math.round(NS.platDiffMax),NS.corrN,NS.leverHold,NS.extrapPct,remote.buf.length,NS.seqSkip,NS.fps,
-    document.hidden?1:0,remote.hidden?1:0,peer?1:0,Math.round(interpDelay)]);
+    document.hidden?1:0,remote.hidden?1:0,peer?1:0,Math.round(interpDelay),lateP90()!=null?Math.round(lateP90()):null,fast&&fast.readyState==='open'?1:0]);
   if(REC.s.length>200)REC.s.splice(0,50);
 }
 const rtNow=()=>Math.round(performance.now()-REC.t0);
@@ -1208,7 +1255,7 @@ function rpUi(){
   const net=s2?`Сеть (секунда до ${(s2[0]/1000).toFixed(0)} с): пинг ${fv(s2[1],' мс')} · RTT WebRTC ${fv(s2[2],' мс')} · джиттер ${fv(s2[3],' мс')} · маршрут ${s2[11]||'?'} (${s2[12]||'?'})
   Трафик игры ↑ ${fv(s2[4],' КБ/с')} (${s2[6]} сообщ/с) ↓ ${fv(s2[5],' КБ/с')} (${s2[7]} сообщ/с) · канал WebRTC ↑ ${fv(s2[8],' КБ/с')} ↓ ${fv(s2[9],' КБ/с')} · пропускная ${fv(s2[10],' Мбит/с')}
   Мир: снимков ${s2[13]}/с, возраст ${fv(s2[14],' мс')} · расхождение платформ ${s2[15]} px (макс ${s2[16]}) · коррекций ${s2[17]} · удержаний рычага ${s2[18]}
-  Напарник: экстраполяция ${s2[19]}% · запас интерполяции ${s2[26]??100} мс · буфер ${s2[20]} · пропуски seq ${s2[21]} · FPS ${s2[22]}${s2[23]?' · СВОЯ ВКЛАДКА СКРЫТА':''}${s2[24]?' · НАПАРНИК СВЕРНУЛ ВКЛАДКУ':''}${s2[25]?'':' · НЕТ НАПАРНИКА'}
+  Напарник: экстраполяция ${s2[19]}% · запас интерполяции ${s2[26]??100} мс · опоздание p90 ${s2[27]??'?'} мс · канал позиций ${s2[28]?'быстрый':'надёжный'} · буфер ${s2[20]} · пропуски seq ${s2[21]} · FPS ${s2[22]}${s2[23]?' · СВОЯ ВКЛАДКА СКРЫТА':''}${s2[24]?' · НАПАРНИК СВЕРНУЛ ВКЛАДКУ':''}${s2[25]?'':' · НЕТ НАПАРНИКА'}
 `:'Сеть: статистики на этот момент нет\n';
   const fr=f.length>19?`Кадр: возраст снимка ${f[19]<0?'—':f[19]+' мс'} · ${f[20]?'ЭКСТРАПОЛЯЦИЯ (пакеты не успевают)':'интерполяция'} · буфер ${f[21]}\n`:'';
   $('rpSlider').value=t;$('rpPlay').textContent=R.playing?'Пауза':'Играть';
@@ -1289,7 +1336,8 @@ function renderDbg(){
     const stAge=S.mode==='guest'&&NS.stT?Math.round(performance.now()-NS.stT):null;
     lines.push(`<b>Мир</b>: `+(S.mode==='host'?`хост, снимков ${NS.stRate.toFixed(0)}/с`:`снимков ${NS.stRate.toFixed(0)}/с, последний <span class="${cls(stAge,200,500)}">${stAge??'?'} мс</span> назад`)+
       (S.mode==='guest'?` · расхождение платформ ${NS.platDiff.toFixed(0)} px (макс ${NS.platDiffMax.toFixed(0)}) · коррекций ${NS.corrN} · удержаний рычага ${NS.leverHold}`:''));
-    lines.push(`<b>Напарник</b>: буфер ${remote.buf.length} · запас интерполяции ${Math.round(interpDelay)} мс · экстраполяция <span class="${cls(NS.extrapPct,5,30)}">${NS.extrapPct}%</span> · пропуски seq ${NS.seqSkip}`);
+    lines.push(`<b>Каналы</b>: позиции и пинг — ${fast&&fast.readyState==='open'?'<span class="ok">быстрый (без очереди и повторов)</span>':'<span class="warn">надёжный (общая очередь)</span>'} · события и мир — надёжный`);
+    lines.push(`<b>Напарник</b>: буфер ${remote.buf.length} · опоздание пакетов p90 ${lateP90()!=null?Math.round(lateP90())+' мс':'?'} · запас интерполяции ${Math.round(interpDelay)} мс · экстраполяция <span class="${cls(NS.extrapPct,5,30)}">${NS.extrapPct}%</span> · пропуски seq ${NS.seqSkip}`);
   }
   lines.push(`<b>Клиент</b>: ${S.mode?({local:'локально',host:'хост',guest:'гость'})[S.mode]:'меню'} · попытка ${S.ep} · FPS ${NS.fps} · сборка ${BUILD} · <b>I</b> — скрыть`);
   $('dbgT').innerHTML=lines.join('\n');
