@@ -52,6 +52,10 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--gold);border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-1px;margin-right:6px}
 @keyframes sp{to{transform:rotate(1turn)}}
 #logText{width:100%;height:min(50vh,420px);background:#0f0d08;color:#e8dfc4;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;resize:vertical}
+#dbg{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:flex-end;justify-content:space-between;margin-top:10px;background:#0f0d08;border:1px solid rgba(242,201,76,.35);border-radius:10px;padding:8px 10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#e9e0c6;pointer-events:none;white-space:pre-wrap}
+#dbg b{color:#ffe3a6;font-weight:600}#dbg .ok{color:#8fe388}#dbg .warn{color:#ffcf5a}#dbg .bad{color:#ff7a6a}
+#dbg[hidden]{display:none}#dbgT{flex:1 1 420px}#dbgC{display:block;width:240px;height:40px}
+@media(max-width:700px){#dbg{font-size:10.5px;padding:5px 7px}#dbgC{display:none}}
 #toast{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:rgba(20,16,10,.92);border:1px solid var(--line);padding:6px 14px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
 </style>
@@ -108,6 +112,7 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
     </div>
   </div>
  </div>
+ <div id="dbg" hidden><div id="dbgT"></div><canvas id="dbgC" width="240" height="40" aria-label="График пинга"></canvas></div>
 </div>
 
 <style>
@@ -118,7 +123,7 @@ footer p{margin:4px 0}
 <footer>
   <div><b style="color:var(--magma)">Уголёк</b><p><kbd>A</kbd> <kbd>D</kbd> — бег, <kbd>W</kbd> — прыжок</p></div>
   <div><b style="color:var(--ice)">Льдинка</b><p><kbd>←</kbd> <kbd>→</kbd> — бег, <kbd>↑</kbd> — прыжок</p></div>
-  <div><b>Онлайн</b><p>Своим героем управляют любые из этих клавиш и <kbd>Пробел</kbd>. <kbd>R</kbd> — начать уровень заново. <kbd>L</kbd> — журнал подключения.</p></div>
+  <div><b>Онлайн</b><p>Своим героем управляют любые из этих клавиш и <kbd>Пробел</kbd>. <kbd>R</kbd> — начать уровень заново. <kbd>L</kbd> — журнал подключения, <kbd>I</kbd> — отладочная панель сети.</p></div>
   <div><b>Механики</b><p>Рычаг переключается, если пройти сквозь него. Жёлтый лифт работает от кнопки или от рычага наверху.</p></div>
 </footer>
 
@@ -129,7 +134,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.2';
+const BUILD='2026-12-18.3';
 // ================== Журнал ==================
 const LOG=[],T0=performance.now();
 const fmtv=x=>typeof x==='string'?x:x instanceof Error?x.name+': '+x.message:JSON.stringify(x);
@@ -427,16 +432,21 @@ async function trysteroNet(code){
   const acts={},act=n=>acts[n]||(acts[n]=room.makeAction(n));
   let sendErr=0;
   return{
-    send:(n,d,to)=>{countOut(n);act(n).send(d,to?{target:to}:undefined).catch(e=>{if(sendErr++<5)log('Ошибка отправки',n,e)})},
-    on:(n,f)=>{const g=withLag(f);act(n).onMessage((d,c)=>{countIn(n);g(d,c.peerId)})},
+    send:(n,d,to)=>{countOut(n,d);act(n).send(d,to?{target:to}:undefined).catch(e=>{if(sendErr++<5)log('Ошибка отправки',n,e)})},
+    on:(n,f)=>{const g=withLag(f);act(n).onMessage((d,c)=>{countIn(n,d);g(d,c.peerId)})},
+    pc:id=>room.getPeers?.()[id]?.connection||null,
     onJoin:f=>room.onPeerJoin(c=>f(c.peerId)),
     onLeave:f=>room.onPeerLeave(c=>f(c.peerId)),
     leave:()=>{clearInterval(relayTimer);log('Выход из комнаты');return room.leave()},
   };
 }
 const MSG={in:{},out:{}};
-const countIn=n=>{if(!MSG.in[n])log('Первое входящее сообщение:',n);MSG.in[n]=(MSG.in[n]||0)+1};
-const countOut=n=>{if(!MSG.out[n])log('Первое исходящее сообщение:',n);MSG.out[n]=(MSG.out[n]||0)+1};
+// NS — сетевая статистика для отладочной панели (окно 1 секунда)
+const NS={inB:0,outB:0,inM:0,outM:0,r:{inB:0,outB:0,inM:0,outM:0},gaps:[],lastPosT:0,seqSkip:0,stT:0,stN:0,stRate:0,
+  platDiff:0,platDiffMax:0,corrN:0,leverHold:0,extrap:0,interpN:0,rtc:null,rtcPrev:null,rttHist:[],fps:0,fr:0,sec:performance.now(),lastDiffReset:performance.now()};
+const sz=d=>{try{return JSON.stringify(d).length+12}catch{return 0}};
+const countIn=(n,d)=>{if(!MSG.in[n])log('Первое входящее сообщение:',n);MSG.in[n]=(MSG.in[n]||0)+1;NS.inM++;NS.inB+=sz(d)};
+const countOut=(n,d)=>{if(!MSG.out[n])log('Первое исходящее сообщение:',n);MSG.out[n]=(MSG.out[n]||0)+1;NS.outM++;NS.outB+=sz(d)};
 setInterval(()=>{if(net&&peer)log('Трафик за всё время: вход',MSG.in,'| исход',MSG.out,'| ping',remote.rtt!=null?Math.round(remote.rtt)+' мс':'?','| ep',S.ep)},15000);
 function bcNet(code){
   const id=Math.random().toString(36).slice(2),bc=new BroadcastChannel(APP_ID+':'+code);
@@ -450,14 +460,14 @@ function bcNet(code){
   setTimeout(()=>bc.postMessage({k:'$hi',from:id}),30);
   addEventListener('pagehide',()=>bc.postMessage({k:'$bye',from:id}));
   return{
-    send:(n,d,to)=>{countOut(n);bc.postMessage({k:n,d,from:id,to:to||null})},
-    on:(n,f)=>{const g=withLag(f);hs[n]=(d,i)=>{countIn(n);g(d,i)}},
+    send:(n,d,to)=>{countOut(n,d);bc.postMessage({k:n,d,from:id,to:to||null})},
+    on:(n,f)=>{const g=withLag(f);hs[n]=(d,i)=>{countIn(n,d);g(d,i)}},
     onJoin:f=>{onJ=f},onLeave:f=>{onL=f},
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
 function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),tm:S.time,won:S.won,dead:S.dead,st:S.started}}
-function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false}}
+function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
 function netTick(){
   if(!net||!peer)return;
   if(frameN%2===0){ // своя позиция ~30 раз в секунду
@@ -465,10 +475,12 @@ function netTick(){
     net.send('pos',{ep:S.ep,s:seq++,x:Math.round(h.x*10)/10,y:Math.round(h.y*10)/10,vx:Math.round(h.vx*10)/10,f:h.face,g:h.onGround,a:h.alive,e:h.atExit},peer);
   }
   if(S.mode==='host'&&(dirty||frameN%6===0))sendSnapshot(); // мир ~10 раз в секунду + сразу при изменениях
-  if(frameN%120===0)net.send('ev',{t:'ping',ts:performance.now()},peer);
+  if(frameN%60===0)net.send('ev',{t:'ping',ts:performance.now()},peer);
 }
 function onRemotePos(m){
   if(m.ep!==S.ep||m.s<=remote.seq)return; // старая попытка или устаревший пакет
+  if(remote.seq>=0&&m.s>remote.seq+1)NS.seqSkip+=m.s-remote.seq-1;
+  const nowT=performance.now();if(NS.lastPosT){NS.gaps.push(nowT-NS.lastPosT);if(NS.gaps.length>60)NS.gaps.shift()}NS.lastPosT=nowT;
   remote.seq=m.s;remote.last=m;
   remote.buf.push({t:performance.now(),x:m.x,y:m.y,vx:m.vx,f:m.f,g:m.g});
   if(remote.buf.length>40)remote.buf.shift();
@@ -479,11 +491,13 @@ function onSnapshot(st){ // гость принимает авторитетны
   const now=performance.now();
   for(const id in st.lv){
     const p=pendingLever[id];
-    if(p&&now<p.until&&p.v!==st.lv[id])continue; // хост ещё не получил наше переключение
+    if(p&&now<p.until&&p.v!==st.lv[id]){NS.leverHold++;continue} // хост ещё не получил наше переключение
     S.levers[id]=st.lv[id];delete pendingLever[id];
   }
   for(const g of st.gm)S.gems.add(g);
-  S.plats.forEach((p,i)=>{const d=st.pl[i]-p.y;if(Math.abs(d)>64)p.corr=d;else if(Math.abs(d)>16)p.corr=d*.5});
+  NS.stT=now;NS.stN++;let md=0;
+  S.plats.forEach((p,i)=>{const d=st.pl[i]-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
+  NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
   S.time=st.tm;S.started=st.st;
   if(st.dead&&!S.dead){S.dead=st.dead;if(st.dead==='magma'&&remote.last)burst(remote.last.x+HW/2,remote.last.y+HH/2,'magma',28,4),sfx('die')}
   if(st.won&&!S.won){S.won=true;showEnd();sfx('win')}
@@ -727,7 +741,7 @@ function remoteView(){ // интерполяция с отставанием ~10
   if(rt<=b[0].t)return b[0];
   for(let i=b.length-1;i>0;i--){
     if(b[i-1].t<=rt){
-      const A=b[i-1],B=b[i];if(rt>=B.t){const dt=Math.min(rt-B.t,60)/16.7;return{...B,x:B.x+B.vx*dt}}
+      const A=b[i-1],B=b[i];NS.interpN++;if(rt>=B.t){NS.extrap++;const dt=Math.min(rt-B.t,60)/16.7;return{...B,x:B.x+B.vx*dt}}
       const k=(rt-A.t)/(B.t-A.t||1);return{x:A.x+(B.x-A.x)*k,y:A.y+(B.y-A.y)*k,f:B.f,g:B.g,vx:B.vx};
     }
   }
@@ -773,14 +787,84 @@ function draw(t){
   if(S.dead){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='26px "Russo One",sans-serif';ctx.textAlign='center';ctx.fillText(S.dead==='magma'?'Уголёк погас!':'Льдинка растаяла!',W/2,H/2)}
   if(frameN%10===0)updateHud();
 }
+// ================== Отладочная панель сети ==================
+let dbgOn=null; // null — автоматически (показывать при онлайн-соединении), true/false — выбор игрока
+addEventListener('keydown',e=>{if(e.code==='KeyI'&&!e.repeat&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){dbgOn=!dbgVisible();renderDbg()}});
+const dbgVisible=()=>dbgOn??(!!(S.mode&&S.mode!=='local'&&peer));
+const kb=b=>(b/1024).toFixed(1)+' КБ/с';
+const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function pollRtc(){
+  const pc=net&&peer&&net.pc?net.pc(peer):null;
+  if(!pc){NS.rtc=null;return}
+  try{
+    const st=await pc.getStats();let tr=null,pair=null;const c={};
+    st.forEach(r=>{if(r.type==='transport'){tr=r;if(r.selectedCandidatePairId)pair=st.get(r.selectedCandidatePairId)}if(r.type==='local-candidate'||r.type==='remote-candidate')c[r.id]=r});
+    if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')pair=r});
+    const L=pair?c[pair.localCandidateId]||{}:{},R=pair?c[pair.remoteCandidateId]||{}:{};
+    const cur={t:performance.now(),bs:(tr&&tr.bytesSent)??(pair&&pair.bytesSent)??0,br:(tr&&tr.bytesReceived)??(pair&&pair.bytesReceived)??0};
+    const p=NS.rtcPrev,dt=p?(cur.t-p.t)/1000:0;
+    NS.rtc={state:pc.connectionState,ice:pc.iceConnectionState,dtls:tr&&tr.dtlsState,
+      rtt:pair&&pair.currentRoundTripTime!=null?pair.currentRoundTripTime*1000:null,
+      bw:pair&&pair.availableOutgoingBitrate,lt:L.candidateType,rt:R.candidateType,proto:L.protocol||R.protocol,
+      la:L.networkType,up:dt>0?(cur.bs-p.bs)/dt:null,down:dt>0?(cur.br-p.br)/dt:null};
+    NS.rtcPrev=cur;
+  }catch(e){NS.rtc={err:e.message}}
+}
+function routeText(r){
+  if(!r||!r.lt)return['маршрут неизвестен','warn'];
+  const pair=`${r.lt}/${r.proto} ↔ ${r.rt}`;
+  if(r.lt==='relay'||r.rt==='relay')return['через TURN-ретранслятор ('+pair+')','warn'];
+  if(r.lt==='host'&&r.rt==='host')return['локальная сеть ('+pair+')','ok'];
+  return['напрямую через NAT ('+pair+')','ok'];
+}
+const cls=(v,good,ok)=>v==null?'':v<=good?'ok':v<=ok?'warn':'bad';
+function dbgSecond(now){ // раз в секунду: скорости, джиттер, история пинга
+  const dt=(now-NS.sec)/1000;NS.sec=now;
+  NS.r={inB:NS.inB/dt,outB:NS.outB/dt,inM:NS.inM/dt,outM:NS.outM/dt};NS.inB=NS.outB=NS.inM=NS.outM=0;
+  NS.fps=Math.round(NS.fr/dt);NS.fr=0;NS.stRate=NS.stN/dt;NS.stN=0;
+  NS.extrapPct=NS.interpN?Math.round(NS.extrap/NS.interpN*100):0;NS.extrap=NS.interpN=0;
+  if(now-NS.lastDiffReset>10000){NS.platDiffMax=NS.platDiff;NS.lastDiffReset=now}
+  NS.rttHist.push(remote.rtt);if(NS.rttHist.length>60)NS.rttHist.shift();
+  pollRtc();renderDbg();
+}
+function renderDbg(){
+  const el=$('dbg'),on=dbgVisible();el.hidden=!on;if(!on)return;
+  const g=NS.gaps,mean=g.length?g.reduce((a,b)=>a+b,0)/g.length:0,jit=g.length?g.reduce((a,b)=>a+Math.abs(b-mean),0)/g.length:null;
+  const r=NS.rtc,lines=[];
+  const transport=qs.get('net')==='bc'?'BroadcastChannel (тест в одном браузере)':'WebRTC P2P';
+  if(!S.mode||S.mode==='local'){lines.push('<b>Сеть</b>: локальная игра, соединения нет');}
+  else if(!peer){lines.push(`<b>Сеть</b>: ${transport} · <span class="warn">нет напарника</span>`)}
+  else{
+    const [rt,rc]=r&&!r.err?routeText(r):[transport==='WebRTC P2P'?'статистика WebRTC недоступна':'без WebRTC',''];
+    lines.push(`<b>Соединение</b>: <span class="${rc}">${esc(rt)}</span>`+(r&&r.state?` · ${esc(r.state)}`:'')+(r&&r.dtls?` · DTLS ${esc(r.dtls)}`:''));
+    const ping=remote.rtt!=null?Math.round(remote.rtt):null;
+    lines.push(`<b>Задержка</b>: игровой пинг <span class="${cls(ping,80,180)}">${ping??'?'} мс</span>`+(r&&r.rtt!=null?` · RTT WebRTC ${Math.round(r.rtt)} мс`:'')+` · джиттер <span class="${cls(jit,8,25)}">${jit!=null?jit.toFixed(1):'?'} мс</span>`);
+    lines.push(`<b>Трафик игры</b>: ↑ ${kb(NS.r.outB)} (${NS.r.outM.toFixed(0)} сообщ/с) · ↓ ${kb(NS.r.inB)} (${NS.r.inM.toFixed(0)} сообщ/с)`);
+    if(r&&r.up!=null)lines.push(`<b>Канал WebRTC</b>: ↑ ${kb(r.up)} · ↓ ${kb(r.down)}`+(r.bw?` · оценка пропускной ${(r.bw/1e6).toFixed(1)} Мбит/с`:''));
+    const stAge=S.mode==='guest'&&NS.stT?Math.round(performance.now()-NS.stT):null;
+    lines.push(`<b>Мир</b>: `+(S.mode==='host'?`хост, снимков ${NS.stRate.toFixed(0)}/с`:`снимков ${NS.stRate.toFixed(0)}/с, последний <span class="${cls(stAge,200,500)}">${stAge??'?'} мс</span> назад`)+
+      (S.mode==='guest'?` · расхождение платформ ${NS.platDiff.toFixed(0)} px (макс ${NS.platDiffMax.toFixed(0)}) · коррекций ${NS.corrN} · удержаний рычага ${NS.leverHold}`:''));
+    lines.push(`<b>Напарник</b>: буфер ${remote.buf.length} · интерполяция 100 мс · экстраполяция <span class="${cls(NS.extrapPct,5,30)}">${NS.extrapPct}%</span> · пропуски seq ${NS.seqSkip}`);
+  }
+  lines.push(`<b>Клиент</b>: ${S.mode?({local:'локально',host:'хост',guest:'гость'})[S.mode]:'меню'} · попытка ${S.ep} · FPS ${NS.fps} · сборка ${BUILD} · <b>I</b> — скрыть`);
+  $('dbgT').innerHTML=lines.join('\n');
+  // график пинга за минуту
+  const c=$('dbgC'),x=c.getContext('2d'),h=NS.rttHist,vals=h.filter(v=>v!=null);
+  x.clearRect(0,0,240,40);if(!peer||!vals.length){c.style.display='none';return}c.style.display='';
+  const mx=Math.max(100,...vals);x.strokeStyle='rgba(255,255,255,.15)';x.beginPath();x.moveTo(0,39.5);x.lineTo(240,39.5);x.stroke();
+  x.strokeStyle='#ffcf5a';x.lineWidth=1.5;x.beginPath();let first=true;
+  h.forEach((v,i)=>{if(v==null){first=true;return}const px=240-(h.length-1-i)*4,py=38-v/mx*34;first?x.moveTo(px,py):x.lineTo(px,py);first=false});x.stroke();
+  x.fillStyle='rgba(233,224,198,.7)';x.font='10px monospace';x.fillText('пинг, макс '+Math.round(mx)+' мс',4,10);
+}
 let acc=0,last=performance.now();
 function frame(now){
+  NS.fr++;if(now-NS.sec>=1000)dbgSecond(now);
   acc+=Math.min(200,now-last);last=now;
   while(acc>=1000/60){tick();acc-=1000/60}
   draw(now);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__g={S,remote,keys,get net(){return net},get peer(){return peer},tick};
+window.__g={S,remote,keys,NS,get net(){return net},get peer(){return peer},tick};
 }
 </script>
 </body>
