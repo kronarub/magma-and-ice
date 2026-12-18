@@ -191,7 +191,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.15';
+const BUILD='2026-12-18.16';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -1005,9 +1005,16 @@ function drawHero(type,x,y,face,sq,walk,onG,t){
 }
 // если напарник стоит на платформе, рисуем его на НАШЕЙ платформе: иначе из-за задержки он «отстаёт» от лифта
 function onPlatY(v){const p=v.p>=0&&S.plats[v.p];return p?p.y-HH:v.y}
+// Адаптивная задержка интерполяции: при ровной сети ~80 мс, при скачущей — больше запас, чтобы не уходить в экстраполяцию
+let interpDelay=100;
+function adaptInterp(){
+  const j=jitterMs()??0,ex=NS.extrapPct||0;
+  const target=Math.max(80,Math.min(260,70+j*3+(ex>3?40:0)+(ex>15?40:0)));
+  interpDelay+=(target-interpDelay)*(target>interpDelay?0.6:0.15); // растём быстро, уменьшаемся медленно
+}
 function remoteView(){ // интерполяция с отставанием ~100 мс — движения напарника плавные даже при неровном пинге
   const b=remote.buf;if(!b.length)return null;
-  const rt=performance.now()-100;let v=null;
+  const rt=performance.now()-interpDelay;let v=null;
   if(rt<=b[0].t)v=b[0];
   else for(let i=b.length-1;i>0;i--){
     if(b[i-1].t<=rt){
@@ -1066,9 +1073,9 @@ function draw(t){
 // ================== Запись игры и просмотр ==================
 // Кадр (20 в секунду): [t мс, попытка, Уголёк x,y,флаги, Льдинка x,y,флаги, ввод, напарник-сырой x,y,платформа,
 //   рычаги(биты), кнопки(биты), [y платформ], самоцветы(биты), состояние(биты), пинг, игровое время]
-const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf'];
+const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs'];
 // Сетевая статистика раз в секунду — всё, что показывает отладочная панель
-const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer'];
+const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer','interpDelayMs'];
 const jitterMs=()=>{const g=NS.gaps;if(!g.length)return null;const m=g.reduce((a,b)=>a+b,0)/g.length;return g.reduce((a,b)=>a+Math.abs(b-m),0)/g.length};
 const snapAge=()=>S.mode==='guest'&&NS.stT?Math.round(performance.now()-NS.stT):-1;
 function recStat(){
@@ -1078,7 +1085,7 @@ function recStat(){
     k(NS.r.outB),k(NS.r.inB),Math.round(NS.r.outM),Math.round(NS.r.inM),r?k(r.up):null,r?k(r.down):null,r&&r.bw?r1(r.bw/1e6):null,
     r&&r.lt?`${r.lt}/${r.proto}↔${r.rt}`:null,r?r.state||null:null,r1(NS.stRate),sa<0?null:sa,
     Math.round(NS.platDiff),Math.round(NS.platDiffMax),NS.corrN,NS.leverHold,NS.extrapPct,remote.buf.length,NS.seqSkip,NS.fps,
-    document.hidden?1:0,remote.hidden?1:0,peer?1:0]);
+    document.hidden?1:0,remote.hidden?1:0,peer?1:0,Math.round(interpDelay)]);
   if(REC.s.length>200)REC.s.splice(0,50);
 }
 const rtNow=()=>Math.round(performance.now()-REC.t0);
@@ -1099,7 +1106,7 @@ function recFrame(){
     bits(LEVERS,l=>leverState(l.id)),bits(BUTTONS,b=>pressed[b.id]),S.plats.map(p=>r1(p.y)),
     bits(GEMS,g=>S.gems.has(g.id)),(S.dead==='magma'?1:0)|(S.dead==='ice'?2:0)|(S.won?4:0)|(S.started?8:0)|(remote.hidden?16:0)|(peer?32:0)|(document.hidden?64:0),
     remote.rtt!=null?Math.round(remote.rtt):-1,S.time,
-    snapAge(),remote.buf.length&&performance.now()-100>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length]);
+    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay)]);
   if(REC.f.length>REC_MAX+200)REC.f.splice(0,200);
 }
 function recExport(){
@@ -1201,7 +1208,7 @@ function rpUi(){
   const net=s2?`Сеть (секунда до ${(s2[0]/1000).toFixed(0)} с): пинг ${fv(s2[1],' мс')} · RTT WebRTC ${fv(s2[2],' мс')} · джиттер ${fv(s2[3],' мс')} · маршрут ${s2[11]||'?'} (${s2[12]||'?'})
   Трафик игры ↑ ${fv(s2[4],' КБ/с')} (${s2[6]} сообщ/с) ↓ ${fv(s2[5],' КБ/с')} (${s2[7]} сообщ/с) · канал WebRTC ↑ ${fv(s2[8],' КБ/с')} ↓ ${fv(s2[9],' КБ/с')} · пропускная ${fv(s2[10],' Мбит/с')}
   Мир: снимков ${s2[13]}/с, возраст ${fv(s2[14],' мс')} · расхождение платформ ${s2[15]} px (макс ${s2[16]}) · коррекций ${s2[17]} · удержаний рычага ${s2[18]}
-  Напарник: экстраполяция ${s2[19]}% · буфер ${s2[20]} · пропуски seq ${s2[21]} · FPS ${s2[22]}${s2[23]?' · СВОЯ ВКЛАДКА СКРЫТА':''}${s2[24]?' · НАПАРНИК СВЕРНУЛ ВКЛАДКУ':''}${s2[25]?'':' · НЕТ НАПАРНИКА'}
+  Напарник: экстраполяция ${s2[19]}% · запас интерполяции ${s2[26]??100} мс · буфер ${s2[20]} · пропуски seq ${s2[21]} · FPS ${s2[22]}${s2[23]?' · СВОЯ ВКЛАДКА СКРЫТА':''}${s2[24]?' · НАПАРНИК СВЕРНУЛ ВКЛАДКУ':''}${s2[25]?'':' · НЕТ НАПАРНИКА'}
 `:'Сеть: статистики на этот момент нет\n';
   const fr=f.length>19?`Кадр: возраст снимка ${f[19]<0?'—':f[19]+' мс'} · ${f[20]?'ЭКСТРАПОЛЯЦИЯ (пакеты не успевают)':'интерполяция'} · буфер ${f[21]}\n`:'';
   $('rpSlider').value=t;$('rpPlay').textContent=R.playing?'Пауза':'Играть';
@@ -1263,7 +1270,7 @@ function dbgSecond(now){ // раз в секунду: скорости, джит
   NS.extrapPct=NS.interpN?Math.round(NS.extrap/NS.interpN*100):0;NS.extrap=NS.interpN=0;
   if(now-NS.lastDiffReset>10000){NS.platDiffMax=NS.platDiff;NS.lastDiffReset=now}
   NS.rttHist.push(remote.rtt);if(NS.rttHist.length>60)NS.rttHist.shift();
-  pollRtc();recStat();renderDbg();
+  adaptInterp();pollRtc();recStat();renderDbg();
 }
 function renderDbg(){
   const el=$('dbg'),on=dbgVisible();el.hidden=!on;if(!on)return;
@@ -1282,7 +1289,7 @@ function renderDbg(){
     const stAge=S.mode==='guest'&&NS.stT?Math.round(performance.now()-NS.stT):null;
     lines.push(`<b>Мир</b>: `+(S.mode==='host'?`хост, снимков ${NS.stRate.toFixed(0)}/с`:`снимков ${NS.stRate.toFixed(0)}/с, последний <span class="${cls(stAge,200,500)}">${stAge??'?'} мс</span> назад`)+
       (S.mode==='guest'?` · расхождение платформ ${NS.platDiff.toFixed(0)} px (макс ${NS.platDiffMax.toFixed(0)}) · коррекций ${NS.corrN} · удержаний рычага ${NS.leverHold}`:''));
-    lines.push(`<b>Напарник</b>: буфер ${remote.buf.length} · интерполяция 100 мс · экстраполяция <span class="${cls(NS.extrapPct,5,30)}">${NS.extrapPct}%</span> · пропуски seq ${NS.seqSkip}`);
+    lines.push(`<b>Напарник</b>: буфер ${remote.buf.length} · запас интерполяции ${Math.round(interpDelay)} мс · экстраполяция <span class="${cls(NS.extrapPct,5,30)}">${NS.extrapPct}%</span> · пропуски seq ${NS.seqSkip}`);
   }
   lines.push(`<b>Клиент</b>: ${S.mode?({local:'локально',host:'хост',guest:'гость'})[S.mode]:'меню'} · попытка ${S.ep} · FPS ${NS.fps} · сборка ${BUILD} · <b>I</b> — скрыть`);
   $('dbgT').innerHTML=lines.join('\n');
