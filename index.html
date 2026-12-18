@@ -69,22 +69,31 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
 #dbg b{color:#ffe3a6;font-weight:600}#dbg .ok{color:#8fe388}#dbg .warn{color:#ffcf5a}#dbg .bad{color:#ff7a6a}
 #dbg[hidden]{display:none}#dbgT{flex:1 1 420px}#dbgC{display:block;width:240px;height:40px}
 @media(max-width:700px){#dbg{font-size:10.5px;padding:5px 7px}#dbgC{display:none}}
-@media (max-height:560px){header{display:none}#stage{padding:4px 6px}#frame{max-width:calc((100dvh - 10px) * 1.875);margin:0 auto}#dbg,#rp{max-width:calc((100dvh - 10px) * 1.875);margin-inline:auto}}
-#touch{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:10px;pointer-events:none}
-#touch[hidden]{display:none}.tl{display:flex;gap:12px}
-#touch button{pointer-events:auto;width:clamp(44px,9vw,64px);height:clamp(44px,9vw,64px);border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);color:#fff;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none}
-#touch button.on{background:rgba(242,201,76,.45)}
+@media (max-height:560px){header{display:none}#stage{padding:4px 6px}#frame{max-width:calc((100dvh - 10px) * 1.875);margin:0 auto;width:100%}#dbg,#rp{max-width:calc((100dvh - 10px) * 1.875);margin-inline:auto}}
+@media (max-width:600px){#hud{font-size:11px;padding:4px 6px;gap:4px}#hud>div{gap:6px;padding:1px 6px;flex-wrap:nowrap}#hNet{display:block;max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#toast{top:30px;font-size:13px;white-space:normal;text-align:center;width:max-content;max-width:90%}}
+/* Сенсорные кнопки — рядом с полем, а не поверх него */
+#play{display:block}
+#play.touch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
+.tpad[hidden]{display:none}.tpad{display:flex;flex-direction:column;gap:12px;align-items:center}
+.tpad button{width:58px;height:58px;border-radius:50%;background:#2a2418;border:1px solid var(--line);color:var(--ink);font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.tpad button.on{background:var(--gold);color:#1a0f04}
+#tR button{width:72px;height:72px}
+@media (orientation:portrait){ /* в портрете кнопки под полем: ◀ ▶ слева, ▲ справа */
+  #play.touch{grid-template-columns:1fr 1fr;grid-template-areas:"f f" "l r"}
+  #play.touch #frame{grid-area:f}#play.touch #tL{grid-area:l;flex-direction:row;justify-self:start}#play.touch #tR{grid-area:r;justify-self:end}
+}
 #toast{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:rgba(20,16,10,.92);border:1px solid var(--line);padding:6px 14px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
 </style>
 <div id="stage">
+ <div id="play">
+ <div class="tpad" id="tL" hidden><button type="button" data-k="l" aria-label="Влево">◀</button><button type="button" data-k="r" aria-label="Вправо">▶</button></div>
  <div id="frame">
   <canvas id="c"></canvas>
   <div id="hud">
     <div><span id="hTime">00:00.0</span><span><i class="dot" style="background:var(--magma)"></i><span id="hGm">0/0</span></span><span><i class="dot" style="background:var(--ice)"></i><span id="hGi">0/0</span></span></div>
     <div><span id="hNet">Меню</span></div>
   </div>
-  <div id="touch" hidden><div class="tl"><button type="button" data-k="l" aria-label="Влево">◀</button><button type="button" data-k="r" aria-label="Вправо">▶</button></div><button type="button" data-k="j" aria-label="Прыжок">▲</button></div>
   <div id="toast"></div>
 
   <div class="ov" id="ovMenu">
@@ -148,6 +157,8 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
     </div>
   </div>
  </div>
+ <div class="tpad" id="tR" hidden><button type="button" data-k="j" aria-label="Прыжок">▲</button></div>
+ </div>
  <div id="dbg" hidden><div id="dbgT"></div><div><canvas id="dbgC" width="240" height="40" aria-label="График пинга"></canvas><button class="btn g mini" id="dbgCopy">Скопировать панель</button></div></div>
  <div id="rp" hidden>
    <div class="wrap"><button class="btn g mini" id="rpPlay">Пауза</button><button class="btn g mini" id="rpBack">− кадр</button><button class="btn g mini" id="rpFwd">+ кадр</button>
@@ -168,7 +179,7 @@ footer p{margin:4px 0}
   <div><b style="color:var(--magma)">Уголёк</b><p><kbd>A</kbd> <kbd>D</kbd> — бег, <kbd>W</kbd> — прыжок</p></div>
   <div><b style="color:var(--ice)">Льдинка</b><p><kbd>←</kbd> <kbd>→</kbd> — бег, <kbd>↑</kbd> — прыжок</p></div>
   <div><b>Онлайн и отладка</b><p>Хост выбирает героя в меню, гостю достаётся второй. Уголёк всегда на буквах, Льдинка на стрелках. <kbd>R</kbd> — заново, <kbd>L</kbd> — журнал и запись игры, <kbd>I</kbd> — панель сети.</p></div>
-  <div><b>На телефоне</b><p>Внизу поля появляются кнопки ◀ ▶ ▲ — они управляют вашим героем. Удобнее держать телефон горизонтально.</p></div>
+  <div><b>На телефоне</b><p>По бокам от поля появляются кнопки: ◀ ▶ слева, ▲ справа (в вертикальном положении — под полем). Удобнее держать телефон горизонтально.</p></div>
   <div><b>Механики</b><p>Рычаг переключается, если пройти сквозь него. Жёлтый лифт работает от кнопки или от рычага наверху.</p></div>
 </footer>
 
@@ -180,7 +191,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.14';
+const BUILD='2026-12-18.15';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -433,7 +444,8 @@ let net=null,peer=null,hostCode=null,joinTimer=null;
 const withLag=f=>LAG?(d,id)=>setTimeout(()=>f(d,id),LAG+Math.random()*LAG*.4):f;
 const RS=['CONNECTING','OPEN','CLOSING','CLOSED'];
 let relayTimer=null;
-const BAD_RELAYS=['relay.wavlake.com']; // не передаёт короткоживущие события, которыми пользуется Trystero
+const BAD_RELAYS=['relay.wavlake.com'];
+const PREFERRED_RELAYS=['nostr-01.yakihonne.com','relay.ditto.pub','relay.guggero.org','yabu.me','relay.snort.social','relay.primal.net','nostr.data.haus','relay.nostr.net']; // по журналам: стабильно открываются и передают сигналы // не передаёт короткоживущие события, которыми пользуется Trystero
 const badRelays=()=>BAD_RELAYS; // список общий для всех: если у хоста и гостя наборы релеев разойдутся, они не найдут друг друга
 // Перехват трафика сигнальных релеев: считаем сообщения и ловим отказы (OK false, NOTICE, CLOSED, AUTH)
 const RELAY={};let wsTapped=false;
@@ -607,7 +619,10 @@ async function trysteroNet(code){
   let relayUrls=null;
   if(mod.defaultRelayUrls){const bad=badRelays();relayUrls=mod.defaultRelayUrls.filter(u=>!bad.some(b=>u.includes(b)));log('Релеи по умолчанию:',mod.defaultRelayUrls.length,'шт., исключены:',bad.join(', '))}
   const turn=loadTurn(),cfg={appId:APP_ID,identity:'none',relayConfig:{redundancy:6}}; // больше релеев — меньше шанс, что сигнал потеряется
-  if(relayUrls&&relayUrls.length>=6)cfg.relayConfig.urls=relayUrls;
+  // Явный короткий список: если передать все 29, Trystero подключается ко всем сразу (тяжело для телефона).
+  // Список одинаковый у всех игроков этой сборки — иначе они могут не найти друг друга.
+  if(relayUrls){const pick=PREFERRED_RELAYS.map(h=>relayUrls.find(u=>u.includes(h))).filter(Boolean);
+    cfg.relayConfig.urls=pick.length>=4?pick:relayUrls.slice(0,8);log('Релеи для сигнализации:',cfg.relayConfig.urls.length,'шт.')}
   if(DiagPC)cfg.rtcPolyfill=DiagPC;
   if(turn)cfg.turnConfig=turn;
   log(turn?`TURN из настроек: ${turn.length} записей`:'TURN не настроен (только STUN)');
@@ -819,10 +834,10 @@ function drawQr(text){ // QR рисуем сами на canvas: чёрные м�
 $('bCopyCode').onclick=()=>copyText(hostCode||'','Код комнаты скопирован');
 // Сенсорные кнопки: управляют своим героем (в локальной игре — Угольком)
 const TOUCH_CODES={magma:{l:'KeyA',r:'KeyD',j:'KeyW'},ice:{l:'ArrowLeft',r:'ArrowRight',j:'ArrowUp'}};
-const showTouch=()=>{$('touch').hidden=false};
+const showTouch=()=>{$('tL').hidden=$('tR').hidden=false;$('play').classList.add('touch')};
 if(matchMedia('(pointer:coarse)').matches)showTouch();
 addEventListener('touchstart',showTouch,{once:true,passive:true});
-document.querySelectorAll('#touch button').forEach(b=>{
+document.querySelectorAll('.tpad button').forEach(b=>{
   let code=null;
   const up=()=>{if(code)keys.delete(code);code=null;b.classList.remove('on')};
   b.addEventListener('pointerdown',e=>{e.preventDefault();up();const who=S.mode&&S.mode!=='local'&&S.me?S.me:'magma';code=TOUCH_CODES[who][b.dataset.k];keys.add(code);b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch{}});
