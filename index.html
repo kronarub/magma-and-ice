@@ -49,6 +49,10 @@ canvas{display:block;width:100%;aspect-ratio:960/512;background:#1a1710}
 .ph.on.m{background:var(--magma);border-color:var(--magma);color:#1a0f04}.ph.on.i{background:var(--ice);border-color:var(--ice);color:#04202c}
 .row{display:flex;gap:8px}.row>*{flex:1}.wrap{display:flex;flex-wrap:wrap;gap:8px}.card h3{font:600 17px Rubik,sans-serif;margin:16px 0 6px}
 input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#14110b;color:var(--ink);text-transform:lowercase}
+.share{display:flex;gap:14px;align-items:center;text-align:left;margin-top:8px}.share[hidden]{display:none}
+#lQr{width:150px;height:150px;flex:none;border-radius:8px;image-rendering:pixelated;background:#fff}
+.sharetxt{flex:1}
+@media(max-width:520px){.share{flex-direction:column;text-align:center}}
 .link{font:600 15px Rubik;word-break:break-all;background:#14110b;border:1px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0;color:#ffe3a6}
 .code{font:400 34px "Russo One",sans-serif;letter-spacing:.12em;color:#ffe3a6}
 .small{font-size:13px;color:var(--mute)}
@@ -65,6 +69,11 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
 #dbg b{color:#ffe3a6;font-weight:600}#dbg .ok{color:#8fe388}#dbg .warn{color:#ffcf5a}#dbg .bad{color:#ff7a6a}
 #dbg[hidden]{display:none}#dbgT{flex:1 1 420px}#dbgC{display:block;width:240px;height:40px}
 @media(max-width:700px){#dbg{font-size:10.5px;padding:5px 7px}#dbgC{display:none}}
+@media (max-height:560px){header{display:none}#stage{padding:4px 6px}#frame{max-width:calc((100dvh - 10px) * 1.875);margin:0 auto}#dbg,#rp{max-width:calc((100dvh - 10px) * 1.875);margin-inline:auto}}
+#touch{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:10px;pointer-events:none}
+#touch[hidden]{display:none}.tl{display:flex;gap:12px}
+#touch button{pointer-events:auto;width:clamp(44px,9vw,64px);height:clamp(44px,9vw,64px);border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);color:#fff;font-size:22px;touch-action:none;user-select:none;-webkit-user-select:none}
+#touch button.on{background:rgba(242,201,76,.45)}
 #toast{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:rgba(20,16,10,.92);border:1px solid var(--line);padding:6px 14px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
 </style>
@@ -75,6 +84,7 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
     <div><span id="hTime">00:00.0</span><span><i class="dot" style="background:var(--magma)"></i><span id="hGm">0/0</span></span><span><i class="dot" style="background:var(--ice)"></i><span id="hGi">0/0</span></span></div>
     <div><span id="hNet">Меню</span></div>
   </div>
+  <div id="touch" hidden><div class="tl"><button type="button" data-k="l" aria-label="Влево">◀</button><button type="button" data-k="r" aria-label="Вправо">▶</button></div><button type="button" data-k="j" aria-label="Прыжок">▲</button></div>
   <div id="toast"></div>
 
   <div class="ov" id="ovMenu">
@@ -93,12 +103,18 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
   </div>
 
   <div class="ov" id="ovLobby" hidden>
-    <div class="card">
+    <div class="card" style="width:min(580px,100%)">
       <h2 id="lTitle">Комната создана</h2>
       <div class="code" id="lCode"></div>
-      <div class="link" id="lLink"></div>
-      <div class="stack">
-        <button class="btn" id="bCopy">Скопировать ссылку</button>
+      <div id="lShare" class="share">
+        <canvas id="lQr" width="232" height="232" aria-label="QR-код со ссылкой на комнату"></canvas>
+        <div class="sharetxt">
+          <p class="small" style="margin:0 0 6px">Наведите камеру телефона на QR-код или отправьте ссылку. Можно просто продиктовать код — его вводят в меню в поле «код комнаты».</p>
+          <div class="link" id="lLink"></div>
+          <div class="row"><button class="btn" id="bCopy">Скопировать ссылку</button><button class="btn g" id="bCopyCode">Скопировать код</button></div>
+        </div>
+      </div>
+      <div class="stack" style="margin-top:10px">
         <p id="lStatus" style="margin:4px 0"><span class="spin"></span>Ждём напарника…</p>
         <p class="small" id="lHint" hidden></p>
         <div class="row"><button class="btn g" id="bRetry">Переподключиться</button><button class="btn g" id="bLogs">Отладка</button><button class="btn g" id="bBack">В меню</button></div>
@@ -152,9 +168,11 @@ footer p{margin:4px 0}
   <div><b style="color:var(--magma)">Уголёк</b><p><kbd>A</kbd> <kbd>D</kbd> — бег, <kbd>W</kbd> — прыжок</p></div>
   <div><b style="color:var(--ice)">Льдинка</b><p><kbd>←</kbd> <kbd>→</kbd> — бег, <kbd>↑</kbd> — прыжок</p></div>
   <div><b>Онлайн и отладка</b><p>Хост выбирает героя в меню, гостю достаётся второй. Уголёк всегда на буквах, Льдинка на стрелках. <kbd>R</kbd> — заново, <kbd>L</kbd> — журнал и запись игры, <kbd>I</kbd> — панель сети.</p></div>
+  <div><b>На телефоне</b><p>Внизу поля появляются кнопки ◀ ▶ ▲ — они управляют вашим героем. Удобнее держать телефон горизонтально.</p></div>
   <div><b>Механики</b><p>Рычаг переключается, если пройти сквозь него. Жёлтый лифт работает от кнопки или от рычага наверху.</p></div>
 </footer>
 
+<script src="vendor/qrcode.js"></script>
 <script type="module">
 {
 // ================== Константы и уровень ==================
@@ -162,7 +180,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.10';
+const BUILD='2026-12-18.11';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -692,9 +710,9 @@ async function startOnline(role,code,isRetry){
   $('ovMenu').hidden=true;
   const link=location.origin+location.pathname+location.search+'#room-'+code;
   if(role==='host'){
-    showLobbyMsg('Комната создана','',true);$('lTitle').textContent=`Комната создана · вы ${NAME[S.me]}`;$('lCode').textContent=code;$('lLink').textContent=link;$('lLink').hidden=false;$('bCopy').hidden=false;
+    showLobbyMsg('Комната создана','',true);$('lTitle').textContent=`Комната создана · вы ${NAME[S.me]}`;$('lCode').textContent=code;$('lLink').textContent=link;$('lShare').hidden=false;drawQr(link);
   }else{
-    showLobbyMsg('Подключение','',true);$('lCode').textContent=code;$('lLink').hidden=true;$('bCopy').hidden=true;
+    showLobbyMsg('Подключение','',true);$('lCode').textContent=code;$('lShare').hidden=true;
     setStatus('Ищем хоста комнаты…');
   }
   if(qs.get('net')!=='bc')stunProbe();
@@ -730,7 +748,7 @@ async function startOnline(role,code,isRetry){
   net.onLeave(id=>{
     rawPeers.delete(id);
     if(id!==peer)return;log('Напарник ушёл:',id);peer=null;remote.last=null;remote.buf=[];
-    if(S.mode==='host'){S.started=false;showLobbyMsg('Напарник отключился','',true);$('lCode').textContent=code;$('lLink').textContent=link;setStatus('Ждём нового напарника…')}
+    if(S.mode==='host'){S.started=false;showLobbyMsg('Напарник отключился','',true);$('lCode').textContent=code;$('lLink').textContent=link;drawQr(link);setStatus('Ждём нового напарника…')}
     else showLobbyMsg('Хост вышел','Комната закрыта. Попросите новую ссылку или создайте свою.',false);
   });
   net.on('hi',(m,id)=>{log('Получен hi от',id,m);if(S.mode!=='guest'||peer)return;peer=id;S.me=OTHER[m.as||'magma'];S.started=true;$('ovLobby').hidden=true;log('Гость: играем за',NAME[S.me]);toast(`Подключено — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`)});
@@ -747,8 +765,8 @@ const setUrl=u=>{try{history.replaceState(null,'',u)}catch{}}; // в песоч�
 function setStatus(t,spin=true){$('lStatus').innerHTML='';if(spin){const s=document.createElement('span');s.className='spin';$('lStatus').append(s)}$('lStatus').append(t);$('lStatus').hidden=false}
 function showLobbyMsg(title,text,spin){
   $('ovLobby').hidden=false;$('ovMenu').hidden=true;$('lTitle').textContent=title;$('lHint').hidden=true;
-  if(text){$('lCode').textContent='';$('lLink').hidden=true;$('bCopy').hidden=true;setStatus(text,false)}
-  else{$('lLink').hidden=false;$('bCopy').hidden=S.mode!=='host';setStatus(S.mode==='host'?'Ждём напарника…':'Ищем хоста комнаты…',spin)}
+  if(text){$('lCode').textContent='';$('lShare').hidden=true;setStatus(text,false)}
+  else{$('lShare').hidden=S.mode!=='host';setStatus(S.mode==='host'?'Ждём напарника…':'Ищем хоста комнаты…',spin)}
 }
 function toMenu(){leaveOnline();S.mode=null;S.started=false;$('ovLobby').hidden=true;$('ovEnd').hidden=true;$('ovMenu').hidden=false;setUrl(location.pathname+location.search)}
 let toastT;
@@ -768,6 +786,30 @@ document.querySelectorAll('.ph').forEach(b=>b.onclick=()=>setPick(b.dataset.h));
 $('bHost').onclick=()=>{unlockAudio();const c=rnd();startOnline('host',c)}; // в свой адрес код не пишем: иначе после перезагрузки хост зайдёт гостем
 $('bJoin').onclick=()=>{unlockAudio();const c=$('iCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c)startOnline('guest',c)};
 $('iCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('bJoin').click()});
+function drawQr(text){ // QR рисуем сами на canvas: чёрные модули на белом, с полем в 4 модуля
+  const c=$('lQr');
+  if(typeof qrcode==='undefined'){c.hidden=true;log('QR: библиотека не загрузилась');return}
+  try{
+    const q=qrcode(0,'M');q.addData(text);q.make();
+    const n=q.getModuleCount(),m=4,sc=Math.max(2,Math.floor(232/(n+2*m))),size=(n+2*m)*sc;
+    c.width=c.height=size;c.hidden=false;const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,size,size);x.fillStyle='#14110b';
+    for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*sc,(r+m)*sc,sc,sc);
+  }catch(e){c.hidden=true;log('QR не построился:',e)}
+}
+$('bCopyCode').onclick=()=>copyText(hostCode||'','Код комнаты скопирован');
+// Сенсорные кнопки: управляют своим героем (в локальной игре — Угольком)
+const TOUCH_CODES={magma:{l:'KeyA',r:'KeyD',j:'KeyW'},ice:{l:'ArrowLeft',r:'ArrowRight',j:'ArrowUp'}};
+const showTouch=()=>{$('touch').hidden=false};
+if(matchMedia('(pointer:coarse)').matches)showTouch();
+addEventListener('touchstart',showTouch,{once:true,passive:true});
+document.querySelectorAll('#touch button').forEach(b=>{
+  let code=null;
+  const up=()=>{if(code)keys.delete(code);code=null;b.classList.remove('on')};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();up();const who=S.mode&&S.mode!=='local'&&S.me?S.me:'magma';code=TOUCH_CODES[who][b.dataset.k];keys.add(code);b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch{}});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,up);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('lLink').textContent);toast('Ссылка скопирована')}catch{toast('Выделите ссылку и скопируйте вручную')}};
 $('bBack').onclick=toMenu;
 function openLog(){const o=$('ovLog');o.hidden=false;showTurnStatus();const ta=$('logText');ta.value=LOG.join('\n');ta.scrollTop=1e9;$('recInfo').textContent=recSummary()}
