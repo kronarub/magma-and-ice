@@ -134,7 +134,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.3';
+const BUILD='2026-12-18.4';
 // ================== Журнал ==================
 const LOG=[],T0=performance.now();
 const fmtv=x=>typeof x==='string'?x:x instanceof Error?x.name+': '+x.message:JSON.stringify(x);
@@ -504,6 +504,7 @@ function onSnapshot(st){ // гость принимает авторитетны
 }
 function onEvent(m,id){
   if(m.t!=='ping'&&m.t!=='pong')log('Событие от',id===peer?'напарника':id,m);
+  if(m.t==='who'){onWho&&onWho(m,id);return}
   if(id!==peer&&m.t!=='full')return;
   switch(m.t){
     case'lever':if(S.mode==='host'&&m.ep===S.ep&&!S.dead){S.levers[m.id]=m.v;dirty=true}break;
@@ -535,25 +536,44 @@ async function startOnline(role,code){
   try{net=qs.get('net')==='bc'?bcNet(code):await trysteroNet(code)}
   catch(e){showLobbyMsg('Не удалось запустить сеть','Библиотека P2P не загрузилась. Проверьте интернет или откройте игру как обычный сайт.',false);return}
   clearTimeout(joinTimer);
-  joinTimer=setTimeout(()=>{if(!peer){log('15 с без напарника. Состояние: peer=нет, роль',role);const h=$('lHint');h.hidden=false;h.textContent='Долго нет соединения? Убедитесь, что напарник открыл ссылку. Если игра открыта в превью Claude, онлайн там заблокирован — откройте её с GitHub Pages. Некоторые мобильные и корпоративные сети не пускают прямое P2P-соединение.'}},15000);
+  joinTimer=setTimeout(()=>{if(!peer){log('15 с без напарника. Пиров на связи:',rawPeers.size,'| роль',S.mode);const h=$('lHint');h.hidden=false;
+    h.textContent=rawPeers.size?'Соединение с браузером напарника есть, но игра ещё не договорилась о ролях. Пришлите журнал — это баг.':'Долго нет соединения? Убедитесь, что напарник открыл ссылку. Если игра открыта в превью Claude, онлайн там заблокирован — откройте её с GitHub Pages. Некоторые мобильные и корпоративные сети не пускают прямое P2P-соединение.'}},15000);
+  const myN=Math.random(); // жребий: если в комнате встретились два гостя, хостом станет тот, у кого число больше
+  rawPeers.clear();
   net.onJoin(id=>{
-    if(role!=='host')return;
+    rawPeers.add(id);
+    net.send('ev',{t:'who',role:S.mode,n:myN},id); // представляемся, чтобы разрулить роли
+    if(S.mode==='host')acceptGuest(id);
+  });
+  function acceptGuest(id){
     if(peer&&peer!==id){log('Третий игрок',id,'— комната занята');net.send('ev',{t:'full'},id);return}
+    if(peer===id)return;
     log('Хост: напарник',id,'принят, старт попытки',S.ep+1);
     peer=id;S.ep++;resetLevel();S.started=true;
     net.send('hi',{ep:S.ep},id);sendSnapshot();
     $('ovLobby').hidden=true;toast('Напарник подключился — вы Уголёк');
-  });
+  }
+  onWho=(m,id)=>{
+    log('Пир',id,'представился:',m.role,'| мы:',S.mode);
+    if(S.mode!=='guest'||peer||m.role!=='guest')return;
+    if(myN>m.n){
+      log('Хоста в комнате нет — по жребию хостом становимся мы');
+      S.mode='host';S.me='magma';acceptGuest(id);
+      toast('Хоста не было — теперь хост вы (Уголёк)');
+    }else log('Хоста в комнате нет — по жребию хостом станет напарник, ждём hi');
+  };
   net.onLeave(id=>{
+    rawPeers.delete(id);
     if(id!==peer)return;log('Напарник ушёл:',id);peer=null;remote.last=null;remote.buf=[];
-    if(role==='host'){S.started=false;showLobbyMsg('Напарник отключился','',true);$('lCode').textContent=code;$('lLink').textContent=link;setStatus('Ждём нового напарника…')}
+    if(S.mode==='host'){S.started=false;showLobbyMsg('Напарник отключился','',true);$('lCode').textContent=code;$('lLink').textContent=link;setStatus('Ждём нового напарника…')}
     else showLobbyMsg('Хост вышел','Комната закрыта. Попросите новую ссылку или создайте свою.',false);
   });
-  net.on('hi',(m,id)=>{log('Получен hi от',id,m);if(role!=='guest'||peer)return;peer=id;S.started=true;$('ovLobby').hidden=true;toast('Подключено — вы Льдинка')});
-  net.on('st',(m,id)=>{if(role==='guest'&&id===peer)onSnapshot(m)});
+  net.on('hi',(m,id)=>{log('Получен hi от',id,m);if(S.mode!=='guest'||peer)return;peer=id;S.started=true;$('ovLobby').hidden=true;toast('Подключено — вы Льдинка')});
+  net.on('st',(m,id)=>{if(S.mode==='guest'&&id===peer)onSnapshot(m)});
   net.on('pos',(m,id)=>{if(id===peer)onRemotePos(m)});
   net.on('ev',onEvent);
 }
+const rawPeers=new Set();let onWho=null;
 function leaveOnline(){if(net){try{net.leave()}catch{}}net=null;peer=null;clearTimeout(joinTimer)}
 
 // ================== Интерфейс ==================
@@ -576,7 +596,7 @@ function showEnd(){
 }
 const rnd=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)s+=a[x%a.length];return s};
 $('bLocal').onclick=()=>{unlockAudio();S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=true;$('ovMenu').hidden=true;toast('Уголёк — WASD, Льдинка — стрелки')};
-$('bHost').onclick=()=>{unlockAudio();const c=rnd();setUrl('#room-'+c);startOnline('host',c)};
+$('bHost').onclick=()=>{unlockAudio();const c=rnd();startOnline('host',c)}; // в свой адрес код не пишем: иначе после перезагрузки хост зайдёт гостем
 $('bJoin').onclick=()=>{unlockAudio();const c=$('iCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c)startOnline('guest',c)};
 $('iCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('bJoin').click()});
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('lLink').textContent);toast('Ссылка скопирована')}catch{toast('Выделите ссылку и скопируйте вручную')}};
