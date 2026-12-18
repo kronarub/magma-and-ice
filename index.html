@@ -51,6 +51,7 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
 .small{font-size:13px;color:var(--mute)}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--gold);border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-1px;margin-right:6px}
 @keyframes sp{to{transform:rotate(1turn)}}
+#logText{width:100%;height:min(50vh,420px);background:#0f0d08;color:#e8dfc4;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;resize:vertical}
 #toast{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:rgba(20,16,10,.92);border:1px solid var(--line);padding:6px 14px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.on{opacity:1}
 </style>
@@ -85,8 +86,17 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
         <button class="btn" id="bCopy">Скопировать ссылку</button>
         <p id="lStatus" style="margin:4px 0"><span class="spin"></span>Ждём напарника…</p>
         <p class="small" id="lHint" hidden></p>
-        <button class="btn g" id="bBack">В меню</button>
+        <div class="row"><button class="btn g" id="bLogs">Журнал подключения</button><button class="btn g" id="bBack">В меню</button></div>
       </div>
+    </div>
+  </div>
+
+  <div class="ov" id="ovLog" hidden>
+    <div class="card" style="width:min(820px,100%);text-align:left">
+      <h2>Журнал подключения</h2>
+      <p class="small">Скопируйте и пришлите целиком. Код комнаты в журнале есть, паролей и личных данных — нет.</p>
+      <textarea id="logText" readonly spellcheck="false" aria-label="Журнал"></textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" id="bLogCopy">Скопировать</button><button class="btn g" id="bLogClose">Закрыть</button></div>
     </div>
   </div>
 
@@ -108,7 +118,7 @@ footer p{margin:4px 0}
 <footer>
   <div><b style="color:var(--magma)">Уголёк</b><p><kbd>A</kbd> <kbd>D</kbd> — бег, <kbd>W</kbd> — прыжок</p></div>
   <div><b style="color:var(--ice)">Льдинка</b><p><kbd>←</kbd> <kbd>→</kbd> — бег, <kbd>↑</kbd> — прыжок</p></div>
-  <div><b>Онлайн</b><p>Своим героем управляют любые из этих клавиш и <kbd>Пробел</kbd>. <kbd>R</kbd> — начать уровень заново.</p></div>
+  <div><b>Онлайн</b><p>Своим героем управляют любые из этих клавиш и <kbd>Пробел</kbd>. <kbd>R</kbd> — начать уровень заново. <kbd>L</kbd> — журнал подключения.</p></div>
   <div><b>Механики</b><p>Рычаг переключается, если пройти сквозь него. Жёлтый лифт работает от кнопки или от рычага наверху.</p></div>
 </footer>
 
@@ -119,6 +129,22 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
+const BUILD='2026-12-18.2';
+// ================== Журнал ==================
+const LOG=[],T0=performance.now();
+const fmtv=x=>typeof x==='string'?x:x instanceof Error?x.name+': '+x.message:JSON.stringify(x);
+function log(...a){
+  const line='['+((performance.now()-T0)/1000).toFixed(2).padStart(7)+'s] '+a.map(fmtv).join(' ');
+  LOG.push(line);if(LOG.length>1500)LOG.splice(0,300);
+  console.log('[magma-ice]',line);
+  const ta=document.getElementById('logText');if(ta&&!document.getElementById('ovLog').hidden){ta.value=LOG.join('\n');ta.scrollTop=1e9}
+}
+addEventListener('error',e=>log('ОШИБКА JS:',e.message,'@',(e.filename||'').split('/').pop()+':'+e.lineno));
+addEventListener('unhandledrejection',e=>log('ОШИБКА Promise:',e.reason));
+log('Сборка',BUILD,'| страница',location.protocol+'//'+location.host+location.pathname,'| secure',isSecureContext);
+log('Браузер:',navigator.userAgent);
+log('API: RTCPeerConnection',typeof RTCPeerConnection,'| WebSocket',typeof WebSocket,'| online',navigator.onLine,'| язык',navigator.language);
+addEventListener('online',()=>log('Сеть: online'));addEventListener('offline',()=>log('Сеть: OFFLINE'));
 const MAP=[
 "##############################",
 "#............................#",
@@ -184,7 +210,7 @@ const remoteType=()=>S.mode==='host'?'ice':S.mode==='guest'?'magma':null;
 const keys=new Set();
 const GAME_KEYS=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyW','KeyS'];
 addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT')return;
+  if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
   if(GAME_KEYS.includes(e.code))e.preventDefault();
   keys.add(e.code);
   if(e.code==='KeyR'&&!e.repeat&&S.mode)requestRestart();
@@ -302,6 +328,7 @@ function winCheck(){
   return m.atExit&&m.alive&&L&&L.ep===S.ep&&L.a&&L.e;
 }
 function restart(){ // только локально или у хоста: новая «эпоха» попытки
+  log('Рестарт: попытка',S.ep,'→',S.ep+1,S.dead?'(погиб '+S.dead+')':'');
   S.ep++;resetLevel();dirty=true;
   if(S.mode==='host')sendSnapshot();
 }
@@ -343,18 +370,74 @@ const qs=new URLSearchParams(location.search);
 const LAG=+qs.get('lag')||0;
 let net=null,peer=null,hostCode=null,joinTimer=null;
 const withLag=f=>LAG?(d,id)=>setTimeout(()=>f(d,id),LAG+Math.random()*LAG*.4):f;
+const RS=['CONNECTING','OPEN','CLOSING','CLOSED'];
+let relayTimer=null;
+function watchRelays(getRelaySockets){ // состояние сигнальных релеев: логируем только изменения
+  let prev='',n=0;clearInterval(relayTimer);
+  relayTimer=setInterval(()=>{
+    let socks={};try{socks=getRelaySockets()||{}}catch(e){log('getRelaySockets ошибка',e)}
+    const st=Object.entries(socks).map(([u,w])=>u.replace(/^wss?:\/\//,'')+'='+(RS[w&&w.readyState]??'?')).sort().join(', ');
+    if(st!==prev){log('Релеи ('+Object.keys(socks).length+'):',st||'нет сокетов');prev=st}
+    if(++n===10){const open=Object.values(socks).filter(w=>w&&w.readyState===1).length;log('Итог через 20 с: открыто релеев',open,'из',Object.keys(socks).length)}
+  },2000);
+}
+async function selectedPair(pc){
+  const st=await pc.getStats();let pair=null;const c={};
+  st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=st.get(r.selectedCandidatePairId);if(r.type==='local-candidate'||r.type==='remote-candidate')c[r.id]=r});
+  if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')pair=r});
+  if(!pair)return'пара не найдена';
+  const L=c[pair.localCandidateId]||{},R=c[pair.remoteCandidateId]||{};
+  return`локальный ${L.candidateType}/${L.protocol} ↔ удалённый ${R.candidateType}/${R.protocol}, rtt ${pair.currentRoundTripTime!=null?Math.round(pair.currentRoundTripTime*1000)+' мс':'?'}`;
+}
+function watchPc(room,peerId){ // состояния WebRTC-соединения с напарником
+  const pc=room.getPeers?.()[peerId]?.connection;
+  if(!pc){log('Нет RTCPeerConnection для',peerId,'(соединение через ретрансляцию?)');return}
+  const dump=w=>log('WebRTC',w+':','connection='+pc.connectionState,'ice='+pc.iceConnectionState,'gathering='+pc.iceGatheringState,'signaling='+pc.signalingState);
+  dump('при входе');
+  pc.addEventListener('connectionstatechange',()=>{dump('изменение');if(pc.connectionState==='connected')selectedPair(pc).then(x=>log('Маршрут:',x)).catch(e=>log('getStats ошибка',e))});
+  pc.addEventListener('iceconnectionstatechange',()=>log('ICE:',pc.iceConnectionState));
+  if(pc.connectionState==='connected')selectedPair(pc).then(x=>log('Маршрут:',x)).catch(()=>{});
+}
+async function stunProbe(){ // отдельная проверка: видит ли браузер свой внешний адрес через STUN
+  if(typeof RTCPeerConnection==='undefined'){log('STUN-проба: RTCPeerConnection недоступен');return}
+  try{
+    const t=performance.now(),pc=new RTCPeerConnection({iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}]});
+    const types={};pc.createDataChannel('probe');
+    pc.onicecandidate=e=>{if(e.candidate&&e.candidate.candidate){const m=e.candidate.candidate.match(/ typ (\w+)/),p=e.candidate.candidate.split(' ')[2];const k=(m?m[1]:'?')+'/'+(p||'').toLowerCase();types[k]=(types[k]||0)+1}};
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(r=>{const end=()=>r();pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&end();setTimeout(end,6000)});
+    log('STUN-проба за',Math.round(performance.now()-t),'мс, кандидаты:',Object.keys(types).length?types:'нет','|',types['srflx/udp']?'внешний адрес виден — P2P возможен':'НЕТ srflx — STUN недоступен или UDP заблокирован');
+    pc.close();
+  }catch(e){log('STUN-проба ошибка',e)}
+}
 async function trysteroNet(code){
-  const {joinRoom}=await import(TRYSTERO);
-  const room=joinRoom({appId:APP_ID,identity:'none'},code);
+  const t=performance.now();log('Загрузка Trystero:',TRYSTERO);
+  let mod;
+  try{mod=await import(TRYSTERO)}catch(e){log('Trystero НЕ загрузился',e);throw e}
+  log('Trystero загружен за',Math.round(performance.now()-t),'мс');
+  if(mod.defaultRelayUrls)log('Релеи по умолчанию:',mod.defaultRelayUrls.length,'шт.');
+  const cfg={appId:APP_ID,identity:'none'};
+  log('joinRoom',{appId:APP_ID,room:code});
+  const room=mod.joinRoom(cfg,code);
+  room.onError?.(e=>log('Ошибка комнаты:',e&&e.code,e&&e.message||e));
+  room.ready?.then(()=>log('room.ready: комната готова, ждём напарника через релеи')).catch(e=>log('room.ready ошибка',e));
+  if(mod.getRelaySockets)watchRelays(mod.getRelaySockets);
+  room.onPeerJoin(c=>{log('Пир подключился:',c.peerId,'user',c.userId);setTimeout(()=>watchPc(room,c.peerId),0)});
+  room.onPeerLeave(c=>log('Пир отключился:',c.peerId));
   const acts={},act=n=>acts[n]||(acts[n]=room.makeAction(n));
+  let sendErr=0;
   return{
-    send:(n,d,to)=>{act(n).send(d,to?{target:to}:undefined).catch(()=>{})},
-    on:(n,f)=>{const g=withLag(f);act(n).onMessage((d,c)=>g(d,c.peerId))},
+    send:(n,d,to)=>{countOut(n);act(n).send(d,to?{target:to}:undefined).catch(e=>{if(sendErr++<5)log('Ошибка отправки',n,e)})},
+    on:(n,f)=>{const g=withLag(f);act(n).onMessage((d,c)=>{countIn(n);g(d,c.peerId)})},
     onJoin:f=>room.onPeerJoin(c=>f(c.peerId)),
     onLeave:f=>room.onPeerLeave(c=>f(c.peerId)),
-    leave:()=>room.leave(),
+    leave:()=>{clearInterval(relayTimer);log('Выход из комнаты');return room.leave()},
   };
 }
+const MSG={in:{},out:{}};
+const countIn=n=>{if(!MSG.in[n])log('Первое входящее сообщение:',n);MSG.in[n]=(MSG.in[n]||0)+1};
+const countOut=n=>{if(!MSG.out[n])log('Первое исходящее сообщение:',n);MSG.out[n]=(MSG.out[n]||0)+1};
+setInterval(()=>{if(net&&peer)log('Трафик за всё время: вход',MSG.in,'| исход',MSG.out,'| ping',remote.rtt!=null?Math.round(remote.rtt)+' мс':'?','| ep',S.ep)},15000);
 function bcNet(code){
   const id=Math.random().toString(36).slice(2),bc=new BroadcastChannel(APP_ID+':'+code);
   const hs={},peers=new Set();let onJ=()=>{},onL=()=>{};
@@ -367,8 +450,8 @@ function bcNet(code){
   setTimeout(()=>bc.postMessage({k:'$hi',from:id}),30);
   addEventListener('pagehide',()=>bc.postMessage({k:'$bye',from:id}));
   return{
-    send:(n,d,to)=>bc.postMessage({k:n,d,from:id,to:to||null}),
-    on:(n,f)=>{hs[n]=withLag(f)},
+    send:(n,d,to)=>{countOut(n);bc.postMessage({k:n,d,from:id,to:to||null})},
+    on:(n,f)=>{const g=withLag(f);hs[n]=(d,i)=>{countIn(n);g(d,i)}},
     onJoin:f=>{onJ=f},onLeave:f=>{onL=f},
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
@@ -392,7 +475,7 @@ function onRemotePos(m){
 }
 function onSnapshot(st){ // гость принимает авторитетный мир хоста
   if(st.ep<S.ep)return;
-  if(st.ep>S.ep){S.ep=st.ep;resetLevel();S.plats.forEach((p,i)=>p.y=st.pl[i])}
+  if(st.ep>S.ep){log('Гость: новая попытка от хоста',S.ep,'→',st.ep);S.ep=st.ep;resetLevel();S.plats.forEach((p,i)=>p.y=st.pl[i])}
   const now=performance.now();
   for(const id in st.lv){
     const p=pendingLever[id];
@@ -406,6 +489,7 @@ function onSnapshot(st){ // гость принимает авторитетны
   if(st.won&&!S.won){S.won=true;showEnd();sfx('win')}
 }
 function onEvent(m,id){
+  if(m.t!=='ping'&&m.t!=='pong')log('Событие от',id===peer?'напарника':id,m);
   if(id!==peer&&m.t!=='full')return;
   switch(m.t){
     case'lever':if(S.mode==='host'&&m.ep===S.ep&&!S.dead){S.levers[m.id]=m.v;dirty=true}break;
@@ -418,9 +502,10 @@ function onEvent(m,id){
     case'full':showLobbyMsg('Комната занята','В этой комнате уже играют двое. Попросите новую ссылку.',false);break;
   }
 }
-document.addEventListener('visibilitychange',()=>{if(net&&peer)net.send('ev',{t:'vis',h:document.hidden},peer)});
+document.addEventListener('visibilitychange',()=>{log('Вкладка',document.hidden?'скрыта':'видна');if(net&&peer)net.send('ev',{t:'vis',h:document.hidden},peer)});
 
 async function startOnline(role,code){
+  log('=== Онлайн:',role==='host'?'ХОСТ (Уголёк)':'ГОСТЬ (Льдинка)','| комната',code,'| транспорт',qs.get('net')==='bc'?'BroadcastChannel':'Trystero/Nostr',LAG?'| lag '+LAG:'');
   if(location.protocol==='about:'||location.protocol==='file:'){showLobbyMsg('Онлайн здесь недоступен','Эта страница открыта в превью или как локальный файл, а там браузер блокирует P2P. Залейте игру на GitHub Pages и откройте её по ссылке сайта.',false);return}
   S.mode=role;S.me=role==='host'?'magma':'ice';hostCode=code;peer=null;
   S.ep=0;resetLevel();S.started=false;
@@ -432,23 +517,25 @@ async function startOnline(role,code){
     showLobbyMsg('Подключение','',true);$('lCode').textContent=code;$('lLink').hidden=true;$('bCopy').hidden=true;
     setStatus('Ищем хоста комнаты…');
   }
+  if(qs.get('net')!=='bc')stunProbe();
   try{net=qs.get('net')==='bc'?bcNet(code):await trysteroNet(code)}
   catch(e){showLobbyMsg('Не удалось запустить сеть','Библиотека P2P не загрузилась. Проверьте интернет или откройте игру как обычный сайт.',false);return}
   clearTimeout(joinTimer);
-  joinTimer=setTimeout(()=>{if(!peer){const h=$('lHint');h.hidden=false;h.textContent='Долго нет соединения? Убедитесь, что напарник открыл ссылку. Если игра открыта в превью Claude, онлайн там заблокирован — откройте её с GitHub Pages. Некоторые мобильные и корпоративные сети не пускают прямое P2P-соединение.'}},15000);
+  joinTimer=setTimeout(()=>{if(!peer){log('15 с без напарника. Состояние: peer=нет, роль',role);const h=$('lHint');h.hidden=false;h.textContent='Долго нет соединения? Убедитесь, что напарник открыл ссылку. Если игра открыта в превью Claude, онлайн там заблокирован — откройте её с GitHub Pages. Некоторые мобильные и корпоративные сети не пускают прямое P2P-соединение.'}},15000);
   net.onJoin(id=>{
     if(role!=='host')return;
-    if(peer&&peer!==id){net.send('ev',{t:'full'},id);return}
+    if(peer&&peer!==id){log('Третий игрок',id,'— комната занята');net.send('ev',{t:'full'},id);return}
+    log('Хост: напарник',id,'принят, старт попытки',S.ep+1);
     peer=id;S.ep++;resetLevel();S.started=true;
     net.send('hi',{ep:S.ep},id);sendSnapshot();
     $('ovLobby').hidden=true;toast('Напарник подключился — вы Уголёк');
   });
   net.onLeave(id=>{
-    if(id!==peer)return;peer=null;remote.last=null;remote.buf=[];
+    if(id!==peer)return;log('Напарник ушёл:',id);peer=null;remote.last=null;remote.buf=[];
     if(role==='host'){S.started=false;showLobbyMsg('Напарник отключился','',true);$('lCode').textContent=code;$('lLink').textContent=link;setStatus('Ждём нового напарника…')}
     else showLobbyMsg('Хост вышел','Комната закрыта. Попросите новую ссылку или создайте свою.',false);
   });
-  net.on('hi',(m,id)=>{if(role!=='guest'||peer)return;peer=id;S.started=true;$('ovLobby').hidden=true;toast('Подключено — вы Льдинка')});
+  net.on('hi',(m,id)=>{log('Получен hi от',id,m);if(role!=='guest'||peer)return;peer=id;S.started=true;$('ovLobby').hidden=true;toast('Подключено — вы Льдинка')});
   net.on('st',(m,id)=>{if(role==='guest'&&id===peer)onSnapshot(m)});
   net.on('pos',(m,id)=>{if(id===peer)onRemotePos(m)});
   net.on('ev',onEvent);
@@ -479,7 +566,12 @@ $('bHost').onclick=()=>{unlockAudio();const c=rnd();setUrl('#room-'+c);startOnli
 $('bJoin').onclick=()=>{unlockAudio();const c=$('iCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c)startOnline('guest',c)};
 $('iCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('bJoin').click()});
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('lLink').textContent);toast('Ссылка скопирована')}catch{toast('Выделите ссылку и скопируйте вручную')}};
-$('bBack').onclick=toMenu;$('bMenu').onclick=toMenu;
+$('bBack').onclick=toMenu;
+function openLog(){const o=$('ovLog');o.hidden=false;const ta=$('logText');ta.value=LOG.join('\n');ta.scrollTop=1e9}
+$('bLogs').onclick=openLog;$('bLogClose').onclick=()=>{$('ovLog').hidden=true};
+$('bLogCopy').onclick=async()=>{const hdr=`magma-ice ${BUILD} | режим ${S.mode} | комната ${hostCode} | peer ${peer?'есть':'нет'} | ep ${S.ep}\n`;const txt=hdr+LOG.join('\n');try{await navigator.clipboard.writeText(txt);toast('Журнал скопирован')}catch{const ta=$('logText');ta.value=txt;ta.focus();ta.select();toast('Нажмите Ctrl+C, чтобы скопировать')}};
+addEventListener('keydown',e=>{if(e.code==='KeyL'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='TEXTAREA'){$('ovLog').hidden?openLog():$('ovLog').hidden=true}});
+if(qs.has('debug'))setTimeout(openLog,300);$('bMenu').onclick=toMenu;
 $('bAgain').onclick=()=>requestRestart();
 {const m=location.hash.match(/^#room-([a-z0-9]{3,8})$/);if(m)startOnline('guest',m[1])}
 
