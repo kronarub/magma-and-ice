@@ -180,7 +180,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.12';
+const BUILD='2026-12-18.13';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -730,7 +730,7 @@ async function startOnline(role,code,isRetry){
   rawPeers.clear();
   net.onJoin(id=>{
     rawPeers.add(id);
-    net.send('ev',{t:'who',role:S.mode,n:myN},id); // представляемся, чтобы разрулить роли
+    net.send('ev',{t:'who',role:S.mode,n:myN,b:BUILD},id); // представляемся, чтобы разрулить роли
     if(S.mode==='host')acceptGuest(id);
   });
   function acceptGuest(id){
@@ -742,7 +742,8 @@ async function startOnline(role,code,isRetry){
     $('ovLobby').hidden=true;toast(`Напарник подключился — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`);
   }
   onWho=(m,id)=>{
-    log('Пир',id,'представился:',m.role,'| мы:',S.mode);
+    log('Пир',id,'представился:',m.role,'| сборка',m.b||'старая (до .13)','| мы:',S.mode);
+    if(m.b!==BUILD){log('ВНИМАНИЕ: у напарника другая сборка игры —',m.b||'старая','≠',BUILD);toast('У напарника старая версия игры — пусть обновит страницу (Ctrl+F5)')}
     if(S.mode!=='guest'||peer||m.role!=='guest')return;
     if(myN>m.n){
       log('Хоста в комнате нет — по жребию хостом становимся мы');
