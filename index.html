@@ -130,7 +130,7 @@ input{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:
       <div class="wrap" style="margin-top:10px"><button class="btn" id="bLogCopy">Скопировать журнал</button><button class="btn" id="bRecCopy">Скопировать запись игры</button><button class="btn g" id="bRecSave">Скачать запись (.json)</button></div>
       <p class="small" id="recInfo"></p>
       <h3>TURN-сервер</h3>
-      <p class="small">Нужен, когда браузеры нашли друг друга, но прямое соединение не пробивается: в журнале «peer-connect-failed» или «нужен TURN». Так бывает за строгим NAT, часто на мобильном интернете. Бесплатно: зарегистрируйтесь на metered.ca → TURN Server → Add Credential → Show ICE Servers Array и вставьте этот массив сюда. Настройка хранится только в этом браузере, лучше задать её у обоих игроков. В публичный репозиторий её не кладите — пароль увидят все.</p>
+      <p class="small">Нужен, когда браузеры нашли друг друга, но прямое соединение не пробивается: в журнале «peer-connect-failed» или «нужен TURN». Так бывает за строгим NAT, часто на мобильном интернете. Бесплатно: зарегистрируйтесь на metered.ca → TURN Server → Add Credential → Show ICE Servers Array и вставьте сюда — можно прямо кусок кода целиком. Настройка хранится только в этом браузере, лучше задать её у обоих игроков. В публичный репозиторий её не кладите — пароль увидят все.</p>
       <textarea id="turnIn" spellcheck="false" style="height:80px" aria-label="Настройки TURN" placeholder='[{"urls":"turn:example.relay.metered.ca:80","username":"…","credential":"…"}]'></textarea>
       <div class="wrap" style="margin-top:10px"><button class="btn" id="bTurnSave">Сохранить TURN</button><button class="btn g" id="bTurnTest">Проверить TURN</button><button class="btn g" id="bTurnClear">Убрать</button></div>
       <p class="small" id="turnStatus"></p>
@@ -180,7 +180,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-18.13';
+const BUILD='2026-12-18.14';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -504,8 +504,21 @@ async function stunProbe(){ // отдельная проверка: видит �
 }
 // ================== TURN и диагностика ICE ==================
 const loadTurn=()=>{try{const t=JSON.parse(localStorage.getItem('mi-turn')||'null');return Array.isArray(t)&&t.length?t:null}catch{return null}};
+function looseJson(txt){ // принимает и строгий JSON, и кусок JavaScript из панели Metered (без кавычек у ключей, с запятыми в конце)
+  try{return JSON.parse(txt)}catch{}
+  let t=txt.replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:"'])\/\/.*$/gm,'$1');
+  const k=t.search(/iceServers\s*:/);if(k>=0)t=t.slice(k);
+  const a=t.indexOf('['),b=t.lastIndexOf(']');
+  if(a<0||b<a)throw new Error('не нашёл массив […] с серверами');
+  t=t.slice(a,b+1)
+    .replace(/'([^'\\]*)'/g,(m,x)=>JSON.stringify(x))          // 'строки' → "строки"
+    .replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g,'$1"$2":')       // ключи без кавычек
+    .replace(/,\s*([\]}])/g,'$1');                               // запятые в конце
+  try{return JSON.parse(t)}catch(e){throw new Error('не удалось разобрать: '+e.message)}
+}
 function parseTurn(txt){
-  let v=JSON.parse(txt);if(v&&!Array.isArray(v))v=v.iceServers||[v];
+  if(!txt||!txt.trim())throw new Error('поле пустое');
+  let v=looseJson(txt);if(v&&!Array.isArray(v))v=v.iceServers||[v];
   if(!Array.isArray(v))throw new Error('нужен массив iceServers');
   v=v.map(x=>({urls:x.urls||x.url,username:x.username,credential:x.credential})).filter(x=>x.urls);
   if(!v.some(x=>[].concat(x.urls).some(u=>/^turns?:/i.test(u))))throw new Error('в массиве нет ни одного адреса turn:');
