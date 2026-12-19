@@ -1,0 +1,50 @@
+# One Pages site from two branches: main -> /, dev -> /dev/ (own Trystero appId, "DEV" badge).
+name: Deploy Pages
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: main }
+      - name: Checkout dev (if it exists)
+        id: dev
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}" dev >/dev/null; then
+            git clone --depth 1 --branch dev "https://github.com/${{ github.repository }}" dev
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Assemble site
+        run: |
+          mkdir _site
+          rsync -a --exclude .git --exclude .github --exclude tests --exclude '*.md' main/ _site/
+          if [ "${{ steps.dev.outputs.exists }}" = true ]; then
+            mkdir _site/dev
+            rsync -a --exclude .git --exclude .github --exclude tests --exclude '*.md' dev/ _site/dev/
+            cd _site/dev
+            # separate P2P rooms: dev and main never meet
+            sed -i "s#^const APP_ID='\([^']*\)'#const APP_ID='\1-dev'#" index.html
+            sed -i "s#^const BUILD='\([^']*\)'#const BUILD='\1-dev'#" index.html
+            sed -i 's#<title>Магма и Лёд</title>#<title>[DEV] Магма и Лёд</title>#' index.html
+            sed -i 's#<body\([^>]*\)>#<body\1><div style="position:fixed;top:4px;left:4px;z-index:99999;background:\#e33;color:\#fff;font:700 11px/1 sans-serif;padding:3px 6px;border-radius:4px;pointer-events:none">DEV</div>#' index.html
+            sed -i 's#"name": "Магма и Лёд"#"name": "[DEV] Магма и Лёд"#; s#"short_name": "Магма и Лёд"#"short_name": "DEV Магма"#' manifest.webmanifest
+            grep -q "APP_ID='.*-dev'" index.html && grep -q "BUILD='.*-dev'" index.html && grep -q '>DEV<' index.html
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: deployment
+        uses: actions/deploy-pages@v4
