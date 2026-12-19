@@ -93,13 +93,14 @@ body.touch:is(.ov-open,:not(.ingame)) .dz{display:none!important}
 .dpad .pl{left:14px;top:64px}.dpad .pr{right:14px;top:64px}.dpad .pu{left:64px;top:14px}
 .dpad.on{border-color:var(--rune)}
 body[data-ctl=duo] #tL .dpad{border-color:var(--magma)}body[data-ctl=duo] #tR .dpad{border-color:var(--ice)}
-.dz{position:fixed;top:0;bottom:0;z-index:1}.dz[data-z=drag]{left:0;width:50%}.dz[data-z=jump]{right:0;width:50%}
+.dz{position:fixed;top:0;bottom:0;z-index:1}.dz2[data-side=L]{background:linear-gradient(to top,rgba(255,106,31,.16),transparent 22%)}.dz2[data-side=R]{background:linear-gradient(to top,rgba(121,216,255,.14),transparent 22%)} /* чья половина экрана */.dz[data-z=drag],.dz2[data-side=L]{left:0;width:50%}.dz[data-z=jump],.dz2[data-side=R]{right:0;width:50%}
 body.touch[data-ctl=row] #tL{flex-direction:row}body.touch[data-ctl=row] .tpad{align-self:end}
 body.touch[data-ctl=over] #play{display:block;position:relative}
 body.touch[data-ctl=over] .tpad{position:absolute;bottom:12px;z-index:4;opacity:.5}body.touch[data-ctl=over] #tL{left:12px;flex-direction:row}body.touch[data-ctl=over] #tR{right:12px}
 body.touch[data-ctl=pad] #tL button,body.touch[data-ctl=duo] .tpad button{display:none}
 body.touch[data-ctl=pad] #tL .dpad,body.touch[data-ctl=duo] .dpad{display:block}
-body.touch[data-ctl=drag] .tpad{display:none}body.touch[data-ctl=drag] #play{display:block}body.touch[data-ctl=drag] .dz{display:block}
+body.touch:is([data-ctl=drag],[data-ctl=duo2]) .tpad{display:none}body.touch:is([data-ctl=drag],[data-ctl=duo2]) #play{display:block}body.touch[data-ctl=drag] .dz:not(.dz2),body.touch[data-ctl=duo2] .dz2{display:block}
+body.touch:is([data-ctl=duo],[data-ctl=pad]) #tL{margin-left:18px}body.touch[data-ctl=duo] #tR{margin-right:18px} /* подальше от края: мешает чехол */
 @media (max-height:440px){.dpad{width:128px;height:128px}.dpad .pl,.dpad .pr{top:53px}.dpad .pu{left:53px}}
 .ctls{display:grid;gap:4px}.ctls label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;color:var(--sand);cursor:pointer}
 .ctls input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--rune);flex:none}.ctls b{color:var(--ink);font-weight:600;margin-right:4px}
@@ -250,7 +251,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
    </div>
   </div>
   <div class="tpad" id="tR"><button type="button" data-k="j" aria-label="Прыжок"><svg><use href="#iU"/></svg></button><div class="dpad" data-z="pad" data-side="R" aria-label="Крестовина"><svg class="pl"><use href="#iL"/></svg><svg class="pr"><use href="#iR"/></svg><svg class="pu"><use href="#iU"/></svg></div></div>
- <div class="dz" data-z="drag"></div><div class="dz" data-z="jump"></div>
+ <div class="dz" data-z="drag"></div><div class="dz" data-z="jump"></div><div class="dz dz2" data-z="swipe" data-side="L"></div><div class="dz dz2" data-z="swipe" data-side="R"></div>
  </div>
  <p id="rot">Поверните телефон, чтобы поле стало крупнее</p>
  <div id="dbg" hidden><div id="dbgT"></div><div><canvas id="dbgC" width="240" height="40" aria-label="График пинга"></canvas><button class="btn mini" id="dbgCopy">Скопировать панель</button></div></div>
@@ -365,6 +366,12 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
     <textarea id="turnIn" spellcheck="false" style="width:100%;height:96px;font:12px/1.45 var(--mono);margin-top:6px" aria-label="Данные сервера-посредника" placeholder='[{"urls":"turn:example.relay.metered.ca:80","username":"…","credential":"…"}]'></textarea>
     <div class="acts" style="margin-top:10px"><button class="btn pri" id="bTurnSave">Сохранить</button><button class="btn" id="bTurnTest">Проверить</button><button class="btn" id="bTurnClear">Убрать</button></div>
     <p class="note" id="turnStatus" style="margin-top:8px"></p>
+    <h3>Если герой погиб</h3>
+    <div class="ctls" role="radiogroup" aria-label="Если герой погиб">
+      <label><input type="radio" name="rule" value="restart"><span><b>Уровень заново</b> как в классике: оба начинают сначала</span></label>
+      <label><input type="radio" name="rule" value="respawn"><span><b>Герой возрождается у старта</b> рычаги, двери и самоцветы остаются как были. «Начать заново» на паузе по-прежнему перезапускает уровень</span></label>
+    </div>
+    <p class="note">По сети действует выбор того, кто создал комнату. Изменение применится со следующей попытки.</p>
     <h3>Управление на телефоне</h3>
     <div class="ctls" role="radiogroup" aria-label="Управление на телефоне">
       <label><input type="radio" name="ctl" value="side"><span><b>Кнопки по бокам</b> ◀ ▶ слева столбиком, прыжок справа</span></label>
@@ -372,7 +379,8 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
       <label><input type="radio" name="ctl" value="over"><span><b>Кнопки поверх поля</b> полупрозрачные, поле крупнее</span></label>
       <label><input type="radio" name="ctl" value="pad"><span><b>Крестовина</b> бег и прыжок одним пальцем: сдвиньте палец вверх, чтобы прыгнуть на бегу</span></label>
       <label><input type="radio" name="ctl" value="drag"><span><b>Без кнопок</b> ведите пальцем по левой половине экрана — бег, касание справа — прыжок</span></label>
-      <label><input type="radio" name="ctl" value="duo"><span><b>Вдвоём на одном телефоне</b> у каждого героя своя крестовина: слева Уголёк, справа Льдинка</span></label>
+      <label><input type="radio" name="ctl" value="duo2"><span><b>Вдвоём: свайпы</b> левая половина экрана — Уголёк, правая — Льдинка. Палец в любом месте своей половины: ведите вбок — бег, взмах вверх — прыжок</span></label>
+      <label><input type="radio" name="ctl" value="duo"><span><b>Вдвоём: крестовины</b> у каждого героя своя крестовина по краям</span></label>
     </div>
     <p class="note">Когда играете вдвоём здесь одними кнопками, вверху поля есть переключатель героя.</p>
     <h3>Экран</h3>
@@ -415,7 +423,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.21';
+const BUILD='2026-12-19.22';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -482,14 +490,15 @@ let pendingLever={};        // предсказанные гостем пере�
 let dirty=false,frameN=0,seq=0;
 const remote={buf:[],last:null,seq:-1,hidden:false,rtt:null,off:null}; // off — оценка смещения часов напарника (мин. задержка)
 const particles=[];
-let paused=false;const deadCause={}; // пауза: локально мир стоит, по сети только свой ввод выключен
+let paused=false;const deadCause={};
+let RULE='restart';try{if(localStorage.getItem('mi-rule')==='respawn')RULE='respawn'}catch{} // если герой погиб: уровень заново или возрождение у старта // пауза: локально мир стоит, по сети только свой ввод выключен
 function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
 function resetLevel(){
   S.heroes={magma:mkHero('magma'),ice:mkHero('ice')};
   S.levers=Object.fromEntries(LEVERS.map(l=>[l.id,false]));
   S.gems=new Set();
   S.plats=PLATS.map(p=>({...p,x0:p.x,y0:p.y,fdy:0,corr:0,moving:false}));
-  S.time=0;S.won=false;S.dead=null;S.deadT=0;for(const k in deadCause)delete deadCause[k];
+  S.time=0;S.won=false;S.dead=null;S.deadT=0;S.deaths=0;S.rip=null;if(S.mode!=='guest')S.respawn=RULE==='respawn';for(const k in deadCause)delete deadCause[k];
   pendingLever={};remote.buf=[];remote.last=null;remote.seq=-1;
   particles.length=0;$('ovEnd').hidden=true;
 }
@@ -613,6 +622,8 @@ const exitCheck=h=>{const e=EXITS[h.type],cx=h.x+h.w/2;return h.onGround&&cx>e.x
 function die(h){
   recEvent('l','die',{type:h.type,x:Math.round(h.x),y:Math.round(h.y)});
   h.alive=false;burst(h.x+h.w/2,h.y+h.h/2,h.type,28,4);sfx('die');
+  if(S.respawn){ // мир не трогаем: герой сам вернётся к старту, напарнику только сообщаем
+    h.respawnT=60;S.deaths++;S.rip={type:h.type,until:frameN+100};if(net&&peer)net.send('ev',{t:'rip',ep:S.ep,c:deadCause[h.type]},peer);return}
   if(S.mode==='guest'){S.dead=h.type;net&&net.send('ev',{t:'die',ep:S.ep},peer)}
   else if(!S.dead){S.dead=h.type;S.deadT=75;dirty=true}
 }
@@ -642,6 +653,7 @@ function tick(){
   for(const t of localTypes()){
     const h=S.heroes[t];
     const inp=frozen||paused?NOIN:inputFor(t);lastInp[t]=inp;
+    if(!h.alive&&h.respawnT&&--h.respawnT<=0){Object.assign(h,mkHero(t));recEvent('l','respawn',{type:t});dirty=true}
     stepHero(h,inp);
     if(!h.alive||frozen)continue;
     leverInteract(h);gemCheck(h);
@@ -897,7 +909,7 @@ function bcNet(code){
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
-function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>p.trig.some(trigOn)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started}}
+function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>p.trig.some(trigOn)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0}}
 function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
 // ---- Быстрый канал: позиции и пинг идут по ненадёжному неупорядоченному каналу (как UDP).
 // Потерянный пакет не держит очередь: следующий пакет несёт 3 последние позиции и закрывает дыру.
@@ -973,7 +985,7 @@ function onSnapshot(st){ // гость принимает авторитетны
   const lagF=Math.min(30,(remote.rtt!=null?remote.rtt/2:0)/16.7);
   S.plats.forEach((p,i)=>{const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
   NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
-  S.time=st.tm;S.started=st.st;
+  S.time=st.tm;S.started=st.st;S.respawn=!!st.rs;
   if(st.dead&&!S.dead){S.dead=st.dead;if(st.dead===remoteType()&&remote.last)burst(remote.last.x+HW/2,remote.last.y+HH/2,st.dead,28,4),sfx('die')}
   if(st.won&&!S.won){S.won=true;showEnd();sfx('win')}
 }
@@ -986,6 +998,7 @@ function onEvent(m,id){
     case'gem':if(S.mode==='host'&&m.ep===S.ep){S.gems.add(m.id);dirty=true}break;
     case'die':if(S.mode==='host'&&m.ep===S.ep&&!S.dead){S.dead=remoteType();S.deadT=75;dirty=true;const L=remote.last;if(L){L.a=false;burst(L.x+HW/2,L.y+HH/2,S.dead,28,4)}sfx('die')}break;
     case'restart':if(S.mode==='host')restart();break;
+    case'rip':if(m.ep===S.ep){const t=remoteType(),L=remote.last;S.deaths++;deadCause[t]=m.c;S.rip={type:t,until:frameN+100};if(L){L.a=false;burst(L.x+HW/2,L.y+HH/2,t,28,4)}sfx('die')}break;
     case'ping':net.send('ev',{t:'pong',ts:m.ts},id);break;
     case'pong':remote.rtt=performance.now()-m.ts;break;
     case'vis':remote.hidden=m.h;toast(m.h?'Напарник свернул вкладку':'Напарник вернулся');break;
@@ -1089,16 +1102,16 @@ function showEnd(){
   closePause();$('ovHelp').hidden=true;$('toast').classList.remove('on');
   const gm=gemsOf('magma'),gi=gemsOf('ice'),all=gm+gi===GEM_TOTAL.magma+GEM_TOTAL.ice;
   $('eTime').textContent=fmt(S.time);socks($('eGm'),gm,GEM_TOTAL.magma,'Уголёк');socks($('eGi'),gi,GEM_TOTAL.ice,'Льдинка');
-  $('eText').textContent=all?'Все самоцветы собраны':'';$('eText').hidden=!all;
+  const parts=[];if(all)parts.push('Все самоцветы собраны');if(S.respawn)parts.push(S.deaths?`Гибелей: ${S.deaths}`:'Без единой гибели');$('eText').textContent=parts.join('. ');$('eText').hidden=!parts.length;
   $('bAgain').focus();
 }
 const rnd=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)s+=a[x%a.length];return s};
-$('bLocal').onclick=()=>{unlockAudio();recReset();log('=== Локальная игра');S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=true;hideScreens();touchHero='magma';toast(document.body.classList.contains('touch')?(CTL==='duo'?'Слева управляет Уголёк, справа — Льдинка':'Под пальцами Уголёк. Ромб вверху переключает героя'):'Уголёк: A D W. Льдинка: стрелки.')};
+$('bLocal').onclick=()=>{unlockAudio();recReset();log('=== Локальная игра');S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=true;hideScreens();touchHero='magma';toast(document.body.classList.contains('touch')?(CTL==='duo2'?'Левая половина — Уголёк, правая — Льдинка. Вбок — бег, вверх — прыжок':CTL==='duo'?'Слева управляет Уголёк, справа — Льдинка':'Под пальцами Уголёк. Ромб вверху переключает героя'):'Уголёк: A D W. Льдинка: стрелки.')};
 function setPick(h){PICK=h;try{localStorage.setItem('mi-pick',h)}catch{}
   document.querySelectorAll('.ph').forEach(b=>{const on=b.dataset.h===h;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1})}
 document.querySelectorAll('.ph').forEach(b=>b.onclick=()=>setPick(b.dataset.h));setPick(PICK);
 $('bHost').onclick=()=>{unlockAudio();const c=rnd();startOnline('host',c)}; // в свой адрес код не пишем: иначе после перезагрузки хост зайдёт гостем
-$('bJoin').onclick=()=>{unlockAudio();const c=$('iCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c)startOnline('guest',c)};
+$('bJoin').onclick=()=>{unlockAudio();const c=$('iCode').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(!c){$('iCode').focus();$('iCode').placeholder='Сначала введите код';return}autoFs();startOnline('guest',c)};
 $('iCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('bJoin').click()});
 function drawQr(text){ // QR рисуем сами на canvas: чёрные модули на белом, с полем в 4 модуля
   const c=$('lQr');
@@ -1119,11 +1132,12 @@ if(matchMedia('(pointer:coarse)').matches)showTouch();
 addEventListener('touchstart',showTouch,{once:true,passive:true});
 // Варианты сенсорного управления: одна обработка касаний на все, различия только в CSS (body[data-ctl])
 let CTL='side';try{CTL=localStorage.getItem('mi-ctl')||'side'}catch{}if(qs.get('ctl'))CTL=qs.get('ctl');
-let touchHero='magma'; // в игре вдвоём здесь одними кнопками — какой герой сейчас под пальцами
+let touchHero='magma';
+const SW={run:14,jump:26,down:12,max:40}; // пороги свайпа в пикселях экрана: начать бег, прыжок, подтяжка точки вниз и вбок // в игре вдвоём здесь одними кнопками — какой герой сейчас под пальцами
 const ptr=new Map(),pressT={};let held=new Set();
 function setCtl(c){CTL=c;document.body.dataset.ctl=c;try{localStorage.setItem('mi-ctl',c)}catch{}ptr.clear();syncTouch();for(const r of document.querySelectorAll('input[name=ctl]'))r.checked=r.value===c}
-const swapOn=()=>document.body.classList.contains('touch')&&S.mode==='local'&&CTL!=='duo';
-const heroFor=el=>S.mode&&S.mode!=='local'&&S.me?S.me:CTL==='duo'&&el.dataset.side?(el.dataset.side==='L'?'magma':'ice'):touchHero;
+const swapOn=()=>document.body.classList.contains('touch')&&S.mode==='local'&&CTL!=='duo'&&CTL!=='duo2';
+const heroFor=el=>S.mode&&S.mode!=='local'&&S.me?S.me:(CTL==='duo'||CTL==='duo2')&&el.dataset.side?(el.dataset.side==='L'?'magma':'ice'):touchHero;
 function syncTouch(){ // нажатое = объединение всех пальцев; отпускаем только то, что нажимали касанием
   const u=new Set();for(const p of ptr.values())for(const c of p.codes)u.add(c);
   const now=performance.now(); // короткий тап держим хотя бы 70 мс, иначе он может проскочить между кадрами игры
@@ -1136,13 +1150,19 @@ function touchDirs(p,e){
   const el=p.el,z=el.dataset.z,o=[];
   if(el.dataset.k)o.push(el.dataset.k);
   else if(z==='jump')o.push('j');
-  else if(z==='drag'){ // бег — куда сдвинут палец от точки касания; точка тянется за пальцем, чтобы развернуться было быстро
-    let dx=e.clientX-p.ox;if(dx>40)p.ox=e.clientX-40;if(dx<-40)p.ox=e.clientX+40;dx=e.clientX-p.ox;
-    if(dx<-12)o.push('l');if(dx>12)o.push('r');if(e.clientY-p.oy<-30)o.push('j');
-  }else if(z==='pad'){ // крестовина с диагоналями: верхняя часть — прыжок
-    const r=el.getBoundingClientRect(),dx=(e.clientX-r.left)/r.width-.5,dy=(e.clientY-r.top)/r.height-.5;
-    if(dx<-.12)o.push('l');if(dx>.12)o.push('r');if(dy<-.14)o.push('j');
+  else if(z==='drag'||z==='swipe'){ // сдвиг от точки касания; точка тянется за пальцем, чтобы быстро развернуться и прыгнуть снова
+    let dx=e.clientX-p.ox;if(dx>SW.max)p.ox=e.clientX-SW.max;if(dx<-SW.max)p.ox=e.clientX+SW.max;dx=e.clientX-p.ox;
+    let dy=e.clientY-p.oy;if(dy>SW.down)p.oy=e.clientY-SW.down;dy=e.clientY-p.oy;
+    if(dx<-SW.run)o.push('l');if(dx>SW.run)o.push('r');if(dy<-SW.jump)o.push('j');
+  }else if(z==='pad'){ // крестовина по секторам: вверх — прыжок, вверх-вбок — прыжок с бегом, вбок и вниз-вбок — бег
+    const r=el.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+    if(Math.hypot(dx,dy)>r.width*.12){const a=Math.atan2(dy,dx)*180/Math.PI;
+      if(a>-115&&a<-65)o.push('j');else if(a>=-65&&a<-25)o.push('r','j');else if(a>-155&&a<=-115)o.push('l','j');
+      else if(a>=-25&&a<75)o.push('r');else if(a>105||a<=-155)o.push('l')}
   }
+  // прыжок сохраняет направление: бежал вправо и увёл палец вверх — летит вправо, пока палец наверху
+  const hz=o.includes('l')?'l':o.includes('r')?'r':null;
+  if(hz)p.dir=hz;else if(o.includes('j')&&p.dir&&!el.dataset.k)o.push(p.dir);else p.dir=null;
   const T=TOUCH_CODES[heroFor(el)];return new Set(o.map(d=>T[d]));
 }
 for(const el of document.querySelectorAll('[data-k],[data-z]')){
@@ -1162,7 +1182,7 @@ function goFull(on=!fsEl()){
 }
 const autoFs=()=>{if(autoFull&&document.body.classList.contains('touch'))goFull(true)}; // только по нажатию игрока, иначе браузер запретит
 $('bFull').onclick=()=>goFull();
-for(const id of ['bLocal','bHost','bJoin'])$(id).addEventListener('click',autoFs);
+for(const id of ['bLocal','bHost'])$(id).addEventListener('click',autoFs);
 addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))goFull()});
 $('setFull').onchange=e=>{autoFull=e.target.checked;try{localStorage.setItem('mi-fs',autoFull?'1':'0')}catch{}};
 $('fsRow').hidden=!fsOk;$('fsIos').hidden=fsOk||!/iPhone|iPod/.test(navigator.userAgent);
@@ -1172,6 +1192,7 @@ document.addEventListener('touchmove',e=>{if(S.mode&&!document.body.classList.co
 addEventListener('beforeunload',e=>{if(S.mode&&!REPLAY&&(S.started||S.mode!=='local')){e.preventDefault();e.returnValue=''}});
 $('bSwap').onclick=()=>{ptr.clear();syncTouch();touchHero=OTHER[touchHero]};
 for(const r of document.querySelectorAll('input[name=ctl]'))r.onchange=()=>setCtl(r.value);
+for(const r of document.querySelectorAll('input[name=rule]'))r.onchange=()=>{RULE=r.value;try{localStorage.setItem('mi-rule',RULE)}catch{}if(S.mode==='local'&&!S.started)S.respawn=RULE==='respawn'};
 setCtl(CTL);
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('lLink').textContent);toast('Ссылка скопирована')}catch{toast('Выделите ссылку и скопируйте вручную')}};
 $('bBack').onclick=toMenu;
@@ -1188,12 +1209,12 @@ $('bAgain').onclick=()=>requestRestart();
 // --- навигация между экранами
 $('bOnline').onclick=()=>{hideScreens();$('ovOnline').hidden=false;$('bHost').focus()};
 $('bOnBack').onclick=()=>{hideScreens();$('ovMenu').hidden=false;$('bOnline').focus()};
-const openHelp=()=>{$('ovHelp').hidden=false;$('bHelpClose').focus()};
+const openHelp=()=>{$('ovHelp').hidden=false;$('ovHelp').scrollTop=0;$('bHelpClose').focus({preventScroll:true})};
 $('bHelp').onclick=openHelp;$('bHelpP').onclick=openHelp;$('bHelpClose').onclick=()=>{$('ovHelp').hidden=true};
 $('bPause').onclick=openPause;$('bResume').onclick=closePause;
 $('bRestartP').onclick=()=>{closePause();requestRestart()};
 $('bMenuP').onclick=toMenu;$('bLogsP').onclick=()=>openLog();
-const openSet=()=>{showTurnStatus();setCtl(CTL);$('setFull').checked=autoFull;$('setNet').checked=!!dbgOn;$('ovSet').hidden=false;$('bSetClose').focus()};
+const openSet=()=>{showTurnStatus();setCtl(CTL);for(const r of document.querySelectorAll('input[name=rule]'))r.checked=r.value===RULE;$('setFull').checked=autoFull;$('setNet').checked=!!dbgOn;$('ovSet').hidden=false;$('ovSet').scrollTop=0;$('bSetClose').focus({preventScroll:true})};
 $('bSet').onclick=openSet;$('bSetP').onclick=openSet;$('bSetL').onclick=openSet;$('bSetClose').onclick=()=>{$('ovSet').hidden=true};
 $('setNet').onchange=e=>setDbg(e.target.checked);
 document.querySelector('.heropick').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const h=PICK==='magma'?'ice':'magma';setPick(h);document.querySelector(`.ph[data-h=${h}]`).focus()});
@@ -1241,9 +1262,9 @@ function updateHud(){
   if(net.dataset.h!==html+q+warn){net.innerHTML=html;net.dataset.q=q;net.classList.toggle('warn',warn);net.title=title;net.dataset.h=html+q+warn}
   $('bPause').hidden=!S.mode||!!REPLAY;$('bFull').hidden=!fsOk||!S.mode;
   {const b=$('bSwap'),on=swapOn()&&!REPLAY;b.hidden=!on;if(on){b.className=touchHero;b.title='Сейчас: '+NAME[touchHero]+'. Нажмите, чтобы переключить'}}
-  const b=$('banner'),dead=S.dead&&!REPLAY?S.dead:null;
+  const b=$('banner'),dead=REPLAY?null:S.dead||(S.rip&&frameN<S.rip.until?S.rip.type:null);
   b.hidden=!dead;if(dead){b.className=dead;const c=deadCause[dead];
-    b.textContent=c==='acid'?(dead==='magma'?'Уголёк растворился в кислоте':'Льдинка растворилась в кислоте'):c==='own'?(dead==='magma'?'Уголёк погас в воде':'Льдинка растаяла в лаве'):(dead==='magma'?'Уголёк погас':'Льдинка растаяла')}
+    b.textContent=c==='acid'?(dead==='magma'?'Уголёк растворился в кислоте':'Льдинка растворилась в кислоте'):c==='own'?(dead==='magma'?'Уголёк погас в воде':'Льдинка растаяла в лаве'):(dead==='magma'?'Уголёк погас':'Льдинка растаяла');if(!S.dead)b.textContent+=' — вернётся у старта'}
 }
 
 // ================== Звук ==================
@@ -1402,6 +1423,7 @@ function remoteView(){ // интерполяция с отставанием ~10
     if(b[i-1].t<=rt){
       const A=b[i-1],B=b[i];NS.interpN++;
       if(rt>=B.t){NS.extrap++;const dt=Math.min(rt-B.t,60)/16.7;v={...B,x:B.x+B.vx*dt}}
+      else if(Math.abs(B.x-A.x)+Math.abs(B.y-A.y)>90)v=B; // скачок (возрождение) — без интерполяции
       else{const k=(rt-A.t)/(B.t-A.t||1);v={x:A.x+(B.x-A.x)*k,y:A.y+(B.y-A.y)*k,f:B.f,g:B.g,vx:B.vx,p:A.p===B.p?B.p:-1}}
       break;
     }
