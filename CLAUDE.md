@@ -18,7 +18,7 @@ Browser co-op puzzle platformer (two heroes: Уголёк/magma, Льдинка/
 ## Testing
 - `?net=bc` — online between two tabs of one browser (BroadcastChannel), `?lag=N` delay ms, `?loss=N` % position loss, `?debug`, `?ctl=side|row|over|pad|drag|face|duo2|duo` touch layout.
 - `window.__g` exposes state (`S`, `remote`, `keys`, `net`, `peer`…) for tests.
-- Playwright scripts live outside the repo (previous sessions used `/home/claude/tests`: `t.py` full online regression, `pz.py` pause, `ctl.py`/`face.py` touch layouts, `rs.py` respawn, `ui2.py` screenshots of every screen at 375/812/768/1440). Serve the repo with `python3 -m http.server` and run with system Chrome.
+- Playwright scripts are in `tests/` (see `tests/README.md`; copied as is, paths still point at the old work folder). Main regression: `tests/t.py`.
 - Verify visually with screenshots, not only by reading code.
 
 ## Working with this user
