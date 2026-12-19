@@ -464,7 +464,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.25';
+const BUILD='2026-12-19.26';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -982,7 +982,7 @@ function bcNet(code){
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
-function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>p.trig.some(trigOn)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1}}
+function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>p.trig.some(trigOn)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
 function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
 // ---- Быстрый канал: позиции и пинг идут по ненадёжному неупорядоченному каналу (как UDP).
 // Потерянный пакет не держит очередь: следующий пакет несёт 3 последние позиции и закрывает дыру.
@@ -1060,6 +1060,7 @@ function onSnapshot(st){ // гость принимает авторитетны
   S.plats.forEach((p,i)=>{const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
   NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
   S.time=st.tm;S.started=st.st;S.respawn=!!st.rs;
+  if(st.pg)NETPROG=st.pg;
   if(st.mp){if($('ovMap').hidden)openMap()}else if(!$('ovMap').hidden)closeMap();
   if(st.dead&&!S.dead){S.dead=st.dead;if(st.dead===remoteType()&&remote.last)burst(remote.last.x+HW/2,remote.last.y+HH/2,st.dead,28,4),sfx('die')}
   if(st.won&&!S.won){S.won=true;showEnd();sfx('win')}
@@ -1194,20 +1195,22 @@ function recordWin(){
   const gm=gemsOf('magma'),gi=gemsOf('ice'),o=PROG.d[LV];
   PROG.d[LV]={gm:Math.max(gm,o?o.gm:0),gi:Math.max(gi,o?o.gi:0),t:o?Math.min(o.t,S.time):S.time};saveProg();log('Прогресс: уровень',LV+1,'пройден',PROG.d[LV]);
 }
-const isOpen=i=>i<LEVELS.length&&(i===0||!!PROG.d[i-1]);
+let NETPROG=null; // у гостя на карте — прогресс хоста
+const progD=()=>S.mode==='guest'&&NETPROG?NETPROG:PROG.d;
+const isOpen=i=>i<LEVELS.length&&(i===0||!!progD()[i-1]);
 const NODES=[[90,250],[210,110],[340,235],[470,100],[590,230],[710,95]];
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
   const svg=$('mapSvg'),ro=S.mode==='guest';svg.textContent='';
-  $('mapNote').textContent=ro?'Уровень выбирает хост':'Выберите уровень. Следующий откроется после прохождения этого';
+  $('mapNote').textContent=ro?'Уровень выбирает хост. Прогресс общий, как у хоста':'Выберите уровень. Следующий откроется после прохождения этого';
   const total=LEVELS.length+SOON;
   for(let i=1;i<total&&i<NODES.length;i++){
     const [x0,y0]=NODES[i-1],[x1,y1]=NODES[i],mx=(x0+x1)/2;
-    svg.append(svgEl('path',{class:'path'+(PROG.d[i-1]?' lit':''),d:`M${x0} ${y0} C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`}));
+    svg.append(svgEl('path',{class:'path'+(progD()[i-1]?' lit':''),d:`M${x0} ${y0} C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`}));
   }
   for(let i=0;i<Math.min(total,NODES.length);i++){
-    const [x,y]=NODES[i],d=PROG.d[i],open=isOpen(i),real=i<LEVELS.length;
+    const [x,y]=NODES[i],d=progD()[i],open=isOpen(i),real=i<LEVELS.length;
     const g=svgEl('g',{class:'node '+(d?'done':open?'open':'lock')+(ro?' ro':''),transform:`translate(${x} ${y})`});
     if(open){g.setAttribute('role','button');g.setAttribute('tabindex',ro?'-1':'0');g.setAttribute('aria-label','Уровень '+(i+1)+': '+LEVELS[i].name+(d?', пройден':''));}
     g.append(svgEl('polygon',{class:'stone',points:'-26,-44 26,-44 44,-26 44,26 26,44 -26,44 -44,26 -44,-26'}));

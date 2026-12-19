@@ -1,7 +1,7 @@
-# Progress — 2026-12-19, build 2026-12-19.25
+# Progress — 2026-12-19, build 2026-12-19.26
 
 ## Done
-- Level map screen (nodes + paths, locks, 4 "скоро" stubs) and level 2 «Верхний ярус» (button+lift, lever+door on the stairs). Levels live in `LEVELS`, `loadLevel(i)`; progress in localStorage `mi-prog`. Online: the host picks the level (snapshot fields `li`, `mp`); the guest sees a read-only map; progress is per player, not synced.
+- Level map screen (nodes + paths, locks, 4 "скоро" stubs) and level 2 «Верхний ярус» (button+lift, lever+door on the stairs). Levels live in `LEVELS`, `loadLevel(i)`; progress in localStorage `mi-prog`. Online: the host picks the level (snapshot fields `li`, `mp`); the guest sees a read-only map; the guest map shows the host progress (snapshot field `pg`).
 - One level (30×16 tiles): lava/water/acid, two levers, a button, a door and a lift, gems, two exits.
 - Local play on one keyboard (Уголёк: A D W, Льдинка: arrows) and online by room link/QR/code (P2P, TURN in Settings when NAT blocks the direct path).
 - Netcode tuned for 200 ms ping (unreliable position channel, send-time interpolation, lag compensation for platforms/levers). Debug: log, 90 s game recording with per-second net stats, replay viewer, net panel (key I).
