@@ -106,6 +106,10 @@ body.touch:is([data-ctl=duo],[data-ctl=pad]) #tL{margin-left:18px}body.touch[dat
 body.touch[data-ctl=face] .tpad>button,body.touch[data-ctl=face] .dpad{display:none}body.touch[data-ctl=face] .face{display:flex}
 #tL .face button,#tR .face button{width:52px;height:52px}#tL .face button{border-color:var(--magma)}#tR .face button{border-color:var(--ice)}
 body.touch[data-ctl=face] #tL{margin-left:12px}body.touch[data-ctl=face] #tR{margin-right:12px}
+/* кнопки повёрнуты к игроку: слева от него движение (◀ ▶), справа прыжок (▲); игрок слева смотрит вправо, игрок справа влево */
+.face{gap:34px}.face .frow{flex-direction:column}
+#tL .face .frow{order:-1}#tR .face .frow{flex-direction:column-reverse}
+#tL .face svg{transform:rotate(90deg)}#tR .face svg{transform:rotate(-90deg)}
 @media (max-height:440px){.dpad{width:128px;height:128px}.dpad .pl,.dpad .pr{top:53px}.dpad .pu{left:53px}}
 .ctls{display:grid;gap:4px}.ctls label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;color:var(--sand);cursor:pointer}
 .ctls input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--rune);flex:none}.ctls b{color:var(--ink);font-weight:600;margin-right:4px}
@@ -429,7 +433,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.23';
+const BUILD='2026-12-19.24';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
