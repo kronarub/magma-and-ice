@@ -195,6 +195,27 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;margin-top:18px;color:var(--sand);font-size:15px}
 .keys b{font-weight:600}.keys .m{color:var(--magma)}.keys .i{color:var(--ice)}
 #ovEnd .slab{text-align:center}
+#ovMap{background:radial-gradient(ellipse 70% 70% at 50% 45%,rgba(26,21,14,.96),rgba(14,12,9,.99) 85%)}
+#ovMap .mapw{width:min(860px,100%);text-align:center}
+#ovMap h2{font:600 28px/1.2 var(--disp);margin-bottom:6px}
+#mapSvg{width:100%;height:auto;max-height:62vh;display:block;margin:10px auto 0;background:linear-gradient(#1b170f,#14110b);border:1px solid var(--seam);border-radius:6px;box-shadow:inset 0 0 60px rgba(0,0,0,.55)}
+#mapSvg .path{fill:none;stroke:#4a4030;stroke-width:6;stroke-linecap:round;stroke-dasharray:2 12}
+#mapSvg .path.lit{stroke:var(--rune);filter:drop-shadow(0 0 5px rgba(233,194,90,.6))}
+#mapSvg .node{outline:none}
+#mapSvg .node .stone{fill:#2c271b;stroke:#4a4030;stroke-width:3}
+#mapSvg .node text{font-family:var(--disp);font-weight:600;fill:#7d6f52;text-anchor:middle}
+#mapSvg .node .nm{font-family:var(--body);font-size:15px;font-weight:500;fill:var(--sand)}
+#mapSvg .node.open,#mapSvg .node.done{cursor:pointer}
+#mapSvg .node.open .stone{stroke:var(--rune);fill:#3a3120;animation:mpulse 1.8s ease-in-out infinite}
+#mapSvg .node.open text.num{fill:var(--ink)}
+#mapSvg .node.done .stone{stroke:var(--rune);fill:#4a3d1f;filter:drop-shadow(0 0 7px rgba(233,194,90,.55))}
+#mapSvg .node.done text.num{fill:var(--rune)}
+#mapSvg .node.ro{cursor:default}
+#mapSvg .node:is(.open,.done):not(.ro):hover .stone,#mapSvg .node:focus-visible .stone{stroke:#fff3c4;stroke-width:4}
+#mapSvg .node.lock .nm{fill:#6e6247}
+#mapSvg .node text.gm{fill:var(--magma);font-size:14px;font-family:var(--body)}#mapSvg .node text.gi{fill:var(--ice);font-size:14px;font-family:var(--body)}
+@keyframes mpulse{50%{stroke-width:5;filter:drop-shadow(0 0 9px rgba(233,194,90,.6))}}
+@media (prefers-reduced-motion:reduce){#mapSvg .node.open .stone{animation:none}}
 #eTime{font:600 46px/1.05 var(--disp);font-variant-numeric:tabular-nums;margin:6px 0 2px}
 .egems{display:flex;justify-content:center;gap:28px;margin:16px 0 4px}
 .egems>div{display:grid;justify-items:center;gap:6px}
@@ -331,10 +352,20 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
     <div class="col">
       <button class="btn pri" id="bResume">Продолжить</button>
       <button class="btn" id="bRestartP">Начать заново</button>
+      <button class="btn" id="bMapP">К карте уровней</button>
       <button class="btn" id="bMenuP">В меню</button>
     </div>
     <div class="keys"><b class="m">Уголёк</b><span><kbd>A</kbd> <kbd>D</kbd> бег, <kbd>W</kbd> прыжок</span><b class="i">Льдинка</b><span><kbd>←</kbd> <kbd>→</kbd> бег, <kbd>↑</kbd> прыжок</span></div>
     <div class="links" style="justify-content:flex-start;gap:24px;margin-top:10px"><button class="txt" id="bHelpP">Как играть</button><button class="txt" id="bSetP">Настройки</button><button class="txt" id="bLogsP">Отладка</button></div>
+  </div>
+</section>
+
+<section class="sc" id="ovMap" hidden aria-label="Карта уровней">
+  <div class="mapw">
+    <h2>Карта храма</h2>
+    <p class="note" id="mapNote"></p>
+    <svg id="mapSvg" viewBox="0 0 800 340" role="group" aria-label="Уровни"></svg>
+    <div class="acts"><button class="btn" id="bMapBack">В меню</button></div>
   </div>
 </section>
 
@@ -344,7 +375,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
     <div id="eTime">00:00.0</div>
     <div class="egems"><div class="m"><div class="socks" id="eGm"></div><span>Уголёк</span></div><div class="i"><div class="socks" id="eGi"></div><span>Льдинка</span></div></div>
     <p class="note" id="eText"></p>
-    <div class="acts"><button class="btn pri" id="bAgain">Ещё раз</button><button class="btn" id="bMenu">В меню</button></div>
+    <div class="acts"><button class="btn pri" id="bNext" hidden>Следующий уровень</button><button class="btn pri" id="bAgain">Ещё раз</button><button class="btn" id="bMapE">На карту</button><button class="btn" id="bMenu">В меню</button></div>
   </div>
 </section>
 
@@ -433,7 +464,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.24';
+const BUILD='2026-12-19.25';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -452,7 +483,9 @@ log('Сборка',BUILD,'| страница',location.protocol+'//'+location.ho
 log('Браузер:',navigator.userAgent);
 log('API: RTCPeerConnection',typeof RTCPeerConnection,'| WebSocket',typeof WebSocket,'| online',navigator.onLine,'| язык',navigator.language);
 addEventListener('online',()=>log('Сеть: online'));addEventListener('offline',()=>log('Сеть: OFFLINE'));
-const MAP=[
+const PURPLE='#c09bff',GOLD='#f2c94c';
+const LEVELS=[
+{name:'Врата храма',map:[
 "##############################",
 "#............................#",
 "#............................#",
@@ -469,22 +502,52 @@ const MAP=[
 "#..........................###",
 "#.1.2...r...b................#",
 "########LL##WW###AA###########",
-];
-const PURPLE='#c09bff',GOLD='#f2c94c';
-const LEVERS=[{id:'l1',c:21,r:9,dir:-1,col:PURPLE},{id:'l2',c:7,r:4,dir:1,col:GOLD}];
-const BUTTONS=[{id:'b1',c:8,r:9,col:GOLD}];
-const PLATS=[
+],
+ levers:[{id:'l1',c:21,r:9,dir:-1,col:PURPLE},{id:'l2',c:7,r:4,dir:1,col:GOLD}],
+ buttons:[{id:'b1',c:8,r:9,col:GOLD}],
+ plats:[
   {id:'door',x:13*T,y:7*T,w:T,h:3*T,dy:-2*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'lift',x:2*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b1','l2'],col:GOLD,kind:'lift'},
+ ]},
+{name:'Верхний ярус',map:[
+"##############################",
+"#..................#.........#",
+"#..................#.........#",
+"#.......r..b.................#",
+"#............MI..............#",
+"###...##LLWW####.............#",
+"#................##..........#",
+"#............................#",
+"#...................##.......#",
+"#..........r.b...............#",
+"###...##################.....#",
+"#........................###.#",
+"#........................###.#",
+"#....................#######.#",
+"#12...r....b.........#######.#",
+"######LL###WW###AA############",
+],
+ levers:[{id:'l1',c:12,r:4,dir:1,col:PURPLE}],
+ buttons:[{id:'b1',c:8,r:9,col:GOLD}],
+ plats:[
+  {id:'door',x:19*T,y:3*T,w:T,h:5*T,dy:-5*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
+  {id:'lift',x:3*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
+ ]},
 ];
-const tiles=MAP.map(r=>r.split(''));
-const GEMS=[],EXITS={},STARTS={};
-tiles.forEach((row,r)=>row.forEach((ch,c)=>{
-  if(ch==='r'||ch==='b'){GEMS.push({id:c+'_'+r,type:ch==='r'?'magma':'ice',x:c*T+8,y:r*T+8,w:16,h:16});row[c]='.'}
-  else if(ch==='1'||ch==='2'){STARTS[ch==='1'?'magma':'ice']={x:c*T+(T-HW)/2,y:(r+1)*T-HH};row[c]='.'}
-  else if(ch==='M'||ch==='I'){EXITS[ch==='M'?'magma':'ice']={x:c*T-3,y:(r+1)*T-46,w:T+6,h:46};row[c]='.'}
-}));
-const GEM_TOTAL={magma:GEMS.filter(g=>g.type==='magma').length,ice:GEMS.filter(g=>g.type==='ice').length};
+const SOON=4; // заглушки «скоро» на карте
+let LV=0,MAP,LEVERS,BUTTONS,PLATS,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
+function loadLevel(i){
+  LV=i;const L=LEVELS[i];MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;
+  tiles=MAP.map(r=>r.split(''));GEMS=[];EXITS={};STARTS={};
+  tiles.forEach((row,r)=>row.forEach((ch,c)=>{
+    if(ch==='r'||ch==='b'){GEMS.push({id:c+'_'+r,type:ch==='r'?'magma':'ice',x:c*T+8,y:r*T+8,w:16,h:16});row[c]='.'}
+    else if(ch==='1'||ch==='2'){STARTS[ch==='1'?'magma':'ice']={x:c*T+(T-HW)/2,y:(r+1)*T-HH};row[c]='.'}
+    else if(ch==='M'||ch==='I'){EXITS[ch==='M'?'magma':'ice']={x:c*T-3,y:(r+1)*T-46,w:T+6,h:46};row[c]='.'}
+  }));
+  GEM_TOTAL={magma:GEMS.filter(g=>g.type==='magma').length,ice:GEMS.filter(g=>g.type==='ice').length};
+  if(staticReady)buildStatic();
+}
+loadLevel(0);
 const tileAt=(c,r)=>(c<0||r<0||c>=COLS||r>=ROWS)?'#':tiles[r][c];
 const solidCh=ch=>ch==='#'||ch==='L'||ch==='W'||ch==='A';
 const KILLS={L:'ice',W:'magma',A:'both'};
@@ -525,7 +588,7 @@ addEventListener('keydown',e=>{
   if(GAME_KEYS.includes(e.code))e.preventDefault();
   if(REPLAY){if(e.code==='Space')$('rpPlay').click();if(e.code==='ArrowLeft')stepFrame(-1);if(e.code==='ArrowRight')stepFrame(1);return}
   keys.add(e.code);
-  if(e.code==='KeyR'&&!e.repeat&&S.mode)requestRestart();
+  if(e.code==='KeyR'&&!e.repeat&&S.mode&&$('ovMap').hidden)requestRestart();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>keys.clear());
@@ -919,7 +982,7 @@ function bcNet(code){
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
-function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>p.trig.some(trigOn)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0}}
+function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>p.trig.some(trigOn)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1}}
 function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
 // ---- Быстрый канал: позиции и пинг идут по ненадёжному неупорядоченному каналу (как UDP).
 // Потерянный пакет не держит очередь: следующий пакет несёт 3 последние позиции и закрывает дыру.
@@ -982,6 +1045,7 @@ function onRemotePos(m){
 }
 function onSnapshot(st){ // гость принимает авторитетный мир хоста
   if(st.ep<S.ep)return;
+  if(st.li!=null&&st.li!==LV){log('Гость: уровень',LV+1,'→',st.li+1);loadLevel(st.li)}
   if(st.ep>S.ep){log('Гость: новая попытка от хоста',S.ep,'→',st.ep);S.ep=st.ep;resetLevel();S.plats.forEach((p,i)=>p.y=st.pl[i])}
   const now=performance.now();
   for(const id in st.lv){
@@ -996,6 +1060,7 @@ function onSnapshot(st){ // гость принимает авторитетны
   S.plats.forEach((p,i)=>{const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
   NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
   S.time=st.tm;S.started=st.st;S.respawn=!!st.rs;
+  if(st.mp){if($('ovMap').hidden)openMap()}else if(!$('ovMap').hidden)closeMap();
   if(st.dead&&!S.dead){S.dead=st.dead;if(st.dead===remoteType()&&remote.last)burst(remote.last.x+HW/2,remote.last.y+HH/2,st.dead,28,4),sfx('die')}
   if(st.won&&!S.won){S.won=true;showEnd();sfx('win')}
 }
@@ -1059,9 +1124,9 @@ async function startOnline(role,code,isRetry){
     if(peer&&peer!==id){log('Третий игрок',id,'— комната занята');net.send('ev',{t:'full'},id);return}
     if(peer===id)return;
     log('Хост: напарник',id,'принят, старт попытки',S.ep+1);
-    peer=id;remote.off=null;sentHist.length=0;S.ep++;resetLevel();S.started=true;
-    net.send('hi',{ep:S.ep,as:S.me},id);sendSnapshot();setupFast(id);
-    $('ovLobby').hidden=true;toast(`Напарник подключился — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`);
+    peer=id;remote.off=null;sentHist.length=0;S.ep++;resetLevel();S.started=false;
+    $('ovLobby').hidden=true;openMap();
+    net.send('hi',{ep:S.ep,as:S.me},id);sendSnapshot();setupFast(id);toast(`Напарник подключился — вы ${NAME[S.me]}: ${KEYS_TXT[S.me]}`);
   }
   onWho=(m,id)=>{
     log('Пир',id,'представился:',m.role,'| сборка',m.b||'старая (до .13)','| мы:',S.mode);
@@ -1097,26 +1162,86 @@ function showLobbyMsg(title,text,spin){
   if(text){$('lCode').textContent='';$('lShare').hidden=true;setStatus(text,false)}
   else{$('lShare').hidden=S.mode!=='host';setStatus(S.mode==='host'?'Ждём напарника…':'Ищем комнату…',spin)}
 }
-const SCREENS=['ovMenu','ovOnline','ovLobby','ovPause','ovEnd','ovHelp','ovSet','ovLog'];
+const SCREENS=['ovMap','ovMenu','ovOnline','ovLobby','ovPause','ovEnd','ovHelp','ovSet','ovLog'];
 function hideScreens(){for(const id of SCREENS)$(id).hidden=true;paused=false}
 function toMenu(){leaveOnline();S.mode=null;S.started=false;hideScreens();$('ovMenu').hidden=false;setUrl(location.pathname+location.search)}
-const inGame=()=>!!S.mode&&!REPLAY&&$('ovMenu').hidden&&$('ovOnline').hidden&&$('ovLobby').hidden&&$('ovEnd').hidden;
-function openPause(){if(!inGame()||S.won)return;keys.clear();paused=true;$('pNote').hidden=S.mode==='local';$('ovPause').hidden=false;$('bResume').focus()}
+const inGame=()=>!!S.mode&&!REPLAY&&$('ovMenu').hidden&&$('ovOnline').hidden&&$('ovLobby').hidden&&$('ovEnd').hidden&&$('ovMap').hidden;
+function openPause(){if(!inGame()||S.won)return;$('bMapP').hidden=S.mode==='guest';keys.clear();paused=true;$('pNote').hidden=S.mode==='local';$('ovPause').hidden=false;$('bResume').focus()}
 function closePause(){paused=false;$('ovPause').hidden=true}
 let toastT;
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
 const fmt=f=>{const s=f/60,m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+(s%60).toFixed(1).padStart(4,'0')};
 const gemsOf=t=>GEMS.filter(g=>g.type===t&&S.gems.has(g.id)).length;
 function showEnd(){
+  recordWin();
   $('ovEnd').hidden=false;
   closePause();$('ovHelp').hidden=true;$('toast').classList.remove('on');
   const gm=gemsOf('magma'),gi=gemsOf('ice'),all=gm+gi===GEM_TOTAL.magma+GEM_TOTAL.ice;
   $('eTime').textContent=fmt(S.time);socks($('eGm'),gm,GEM_TOTAL.magma,'Уголёк');socks($('eGi'),gi,GEM_TOTAL.ice,'Льдинка');
   const parts=[];if(all)parts.push('Все самоцветы собраны');if(S.respawn)parts.push(S.deaths?`Гибелей: ${S.deaths}`:'Без единой гибели');$('eText').textContent=parts.join('. ');$('eText').hidden=!parts.length;
-  $('bAgain').focus();
+  const next=LV+1<LEVELS.length,ctl=S.mode!=='guest';
+  $('bNext').hidden=!(next&&ctl);$('bMapE').hidden=!ctl;$('bAgain').classList.toggle('pri',!(next&&ctl));
+  if(!ctl)parts.push('Следующий уровень выбирает хост');$('eText').textContent=parts.join('. ');$('eText').hidden=!parts.length;
+  ($('bNext').hidden?$('bAgain'):$('bNext')).focus();
 }
 const rnd=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)s+=a[x%a.length];return s};
-$('bLocal').onclick=()=>{unlockAudio();recReset();log('=== Локальная игра');S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=true;hideScreens();touchHero='magma';toast(document.body.classList.contains('touch')?(CTL==='face'?'Слева кнопки Уголька, справа — Льдинки':CTL==='duo2'?'Левая половина — Уголёк, правая — Льдинка. Вбок — бег, вверх — прыжок':CTL==='duo'?'Слева управляет Уголёк, справа — Льдинка':'Под пальцами Уголёк. Ромб вверху переключает героя'):'Уголёк: A D W. Льдинка: стрелки.')};
+const startToast=()=>toast(document.body.classList.contains('touch')?(CTL==='face'?'Слева кнопки Уголька, справа — Льдинки':CTL==='duo2'?'Левая половина — Уголёк, правая — Льдинка. Вбок — бег, вверх — прыжок':CTL==='duo'?'Слева управляет Уголёк, справа — Льдинка':'Под пальцами Уголёк. Ромб вверху переключает героя'):'Уголёк: A D W. Льдинка: стрелки.');
+$('bLocal').onclick=()=>{unlockAudio();recReset();log('=== Локальная игра');S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=false;touchHero='magma';openMap()};
+// ================== Карта уровней и прогресс ==================
+let PROG={d:{}};try{const p=JSON.parse(localStorage.getItem('mi-prog')||'{}');if(p&&p.d)PROG=p}catch{}
+const saveProg=()=>{try{localStorage.setItem('mi-prog',JSON.stringify(PROG))}catch{}};
+function recordWin(){
+  const gm=gemsOf('magma'),gi=gemsOf('ice'),o=PROG.d[LV];
+  PROG.d[LV]={gm:Math.max(gm,o?o.gm:0),gi:Math.max(gi,o?o.gi:0),t:o?Math.min(o.t,S.time):S.time};saveProg();log('Прогресс: уровень',LV+1,'пройден',PROG.d[LV]);
+}
+const isOpen=i=>i<LEVELS.length&&(i===0||!!PROG.d[i-1]);
+const NODES=[[90,250],[210,110],[340,235],[470,100],[590,230],[710,95]];
+const SVGNS='http://www.w3.org/2000/svg';
+function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
+function renderMap(){
+  const svg=$('mapSvg'),ro=S.mode==='guest';svg.textContent='';
+  $('mapNote').textContent=ro?'Уровень выбирает хост':'Выберите уровень. Следующий откроется после прохождения этого';
+  const total=LEVELS.length+SOON;
+  for(let i=1;i<total&&i<NODES.length;i++){
+    const [x0,y0]=NODES[i-1],[x1,y1]=NODES[i],mx=(x0+x1)/2;
+    svg.append(svgEl('path',{class:'path'+(PROG.d[i-1]?' lit':''),d:`M${x0} ${y0} C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`}));
+  }
+  for(let i=0;i<Math.min(total,NODES.length);i++){
+    const [x,y]=NODES[i],d=PROG.d[i],open=isOpen(i),real=i<LEVELS.length;
+    const g=svgEl('g',{class:'node '+(d?'done':open?'open':'lock')+(ro?' ro':''),transform:`translate(${x} ${y})`});
+    if(open){g.setAttribute('role','button');g.setAttribute('tabindex',ro?'-1':'0');g.setAttribute('aria-label','Уровень '+(i+1)+': '+LEVELS[i].name+(d?', пройден':''));}
+    g.append(svgEl('polygon',{class:'stone',points:'-26,-44 26,-44 44,-26 44,26 26,44 -26,44 -44,26 -44,-26'}));
+    if(open)g.append(svgEl('text',{class:'num',y:12,'font-size':34},i+1));
+    else{ // замок
+      g.append(svgEl('rect',{x:-11,y:-4,width:22,height:18,rx:3,fill:'#5b4f38'}));
+      g.append(svgEl('path',{d:'M-7 -4v-6a7 7 0 0 1 14 0v6',fill:'none',stroke:'#5b4f38','stroke-width':4}));
+    }
+    g.append(svgEl('text',{class:'nm',y:66},real?LEVELS[i].name:'Скоро'));
+    if(d){g.append(svgEl('text',{class:'gm',x:-34,y:-56,'text-anchor':'middle'},'◆ '+d.gm+'/'+levelGems(i,'magma')));g.append(svgEl('text',{class:'gi',x:34,y:-56,'text-anchor':'middle'},'◆ '+d.gi+'/'+levelGems(i,'ice')))}
+    if(open&&!ro){const go=()=>pickLevel(i);g.onclick=go;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}}
+    svg.append(g);
+  }
+}
+const levelGems=(i,t)=>LEVELS[i].map.join('').split(t==='magma'?'r':'b').length-1;
+function openMap(){
+  hideScreens();keys.clear();renderMap();$('ovMap').hidden=false;
+  const f=document.querySelector('#mapSvg .node.open:not(.ro)');if(f)f.focus({preventScroll:true});
+}
+function closeMap(){$('ovMap').hidden=true}
+function pickLevel(i){
+  if(!isOpen(i)||S.mode==='guest')return;
+  log('Выбран уровень',i+1,LEVELS[i].name);
+  loadLevel(i);
+  if(S.mode==='host'){S.ep++;resetLevel();S.started=true;closeMap();sendSnapshot()}
+  else{S.ep=0;resetLevel();S.started=true;closeMap();startToast()}
+}
+function toMap(){ // с экрана победы или паузы
+  if(S.mode==='guest')return;
+  closePause();$('ovEnd').hidden=true;
+  if(S.mode==='host'){S.ep++;resetLevel();S.started=false;openMap();sendSnapshot()}
+  else{resetLevel();S.started=false;openMap()}
+}
+$('bNext').onclick=()=>pickLevel(LV+1);$('bMapE').onclick=toMap;$('bMapP').onclick=toMap;$('bMapBack').onclick=toMenu;
 function setPick(h){PICK=h;try{localStorage.setItem('mi-pick',h)}catch{}
   document.querySelectorAll('.ph').forEach(b=>{const on=b.dataset.h===h;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1})}
 document.querySelectorAll('.ph').forEach(b=>b.onclick=()=>setPick(b.dataset.h));setPick(PICK);
@@ -1309,7 +1434,9 @@ const [bgC,bg]=mk(W,H);
 }
 // стены (рисуются поверх платформ — двери уезжают «в камень»)
 const [wallC,wl]=mk(W,H);
-{
+const liquids=[];
+function buildStatic(){
+  wl.clearRect(0,0,W,H);liquids.length=0;
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
     const ch=tileAt(c,r);if(!solidCh(ch))continue;
     const x=c*T,y=r*T;
@@ -1320,11 +1447,11 @@ const [wallC,wl]=mk(W,H);
     if(!solidCh(tileAt(c,r+1))){wl.fillStyle='rgba(0,0,0,.35)';wl.fillRect(x,y+T-3,T,3)}
     if(!solidCh(tileAt(c-1,r))){wl.fillStyle='rgba(255,240,200,.08)';wl.fillRect(x,y,2,T)}
     if(!solidCh(tileAt(c+1,r))){wl.fillStyle='rgba(0,0,0,.25)';wl.fillRect(x+T-2,y,2,T)}
-    if(KILLS[ch]){wl.fillStyle='#1b1710';wl.fillRect(x,y,T,15)} // чаша бассейна
+    if(KILLS[ch]){wl.fillStyle='#1b1710';wl.fillRect(x,y,T,15);liquids.push({c,r:r,ch}) } // чаша бассейна
   }
 }
 const LIQ={L:['#ff4d0d','#ffb02e','#ff7a1a'],W:['#1f5fe0','#7fd0ff','#3b8cff'],A:['#2f9e2a','#b8ff5c','#5ad13a']};
-const liquids=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(KILLS[tileAt(c,r)])liquids.push({c,r,ch:tileAt(c,r)});
+buildStatic();staticReady=true;
 
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
 function drawLiquids(t){
@@ -1526,7 +1653,7 @@ function recFrame(){
 }
 function recExport(){
   const f=REC.f.slice(-REC_MAX),from=f.length?f[0][0]:0;
-  return{format:'magma-ice-recording',v:1,build:BUILD,level:'temple-1',mode:S.mode,me:S.me,room:hostCode,
+  return{format:'magma-ice-recording',v:1,build:BUILD,level:'temple-'+(LV+1),lvl:LV,mode:S.mode,me:S.me,room:hostCode,
     started:new Date(Date.now()-(performance.now()-REC.t0)).toISOString(),hz:20,ua:navigator.userAgent,
     fields:FIELDS,inputBits:'0-2 Уголёк l,r,j; 3-5 Льдинка l,r,j',stateBits:'1 погиб Уголёк, 2 погибла Льдинка, 4 победа, 8 старт, 16 напарник свернул вкладку, 32 есть напарник, 64 своя вкладка скрыта',
     levers:LEVERS.map(l=>l.id),buttons:BUTTONS.map(b=>b.id),plats:PLATS.map(p=>p.id),gems:GEMS.map(g=>g.id),
@@ -1567,7 +1694,7 @@ $('bRpOpen').onclick=async()=>{
 function startReplay(rec){
   leaveOnline();bgTicker(false);
   REPLAY={rec,t:rec.frames[0][0],i:0,playing:true,speed:1,prevX:{}};
-  S.mode=rec.mode&&rec.mode!=='null'?rec.mode:'local';S.me=rec.me;hostCode=rec.room;resetLevel();S.started=true;
+  S.mode=rec.mode&&rec.mode!=='null'?rec.mode:'local';S.me=rec.me;hostCode=rec.room;loadLevel(rec.lvl||0);resetLevel();S.started=true;
   hideScreens();
   $('rp').hidden=false;$('dbg').hidden=true;
   $('rpSlider').min=rec.frames[0][0];$('rpSlider').max=rec.frames[rec.frames.length-1][0];
@@ -1724,7 +1851,7 @@ function frame(now){
   NS.fr++;pump(now);draw(now);if(!$('ovMenu').hidden||!$('ovOnline').hidden)drawPortraits(now);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__g={S,remote,keys,NS,REC,DiagPC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
+window.__g={S,PROG,tileAt,solidCh,KILLS,EXITS,pickLevel,openMap,loadLevel,toMap,get LV(){return LV},remote,keys,NS,REC,DiagPC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
 }
 </script>
 </body>

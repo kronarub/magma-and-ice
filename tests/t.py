@@ -1,15 +1,15 @@
-import asyncio, json
+import asyncio, json, os
 from playwright.async_api import async_playwright
 URL='http://localhost:8765/index.html'
 async def main():
   async with async_playwright() as p:
-    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
+    b=await p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
     ctx=await b.new_context(viewport={'width':1100,'height':800})
     errs=[]
     A=await ctx.new_page(); A.on('pageerror',lambda e:errs.append('A:'+str(e))); A.on('console',lambda m: m.type=='error' and errs.append('A console:'+m.text))
     await A.goto(URL); await A.wait_for_timeout(500)
     # ---- local mode physics
-    await A.click('#bLocal'); await A.wait_for_timeout(300)
+    await A.click('#bLocal'); await A.evaluate('__g.pickLevel(0)'); await A.wait_for_timeout(300)
     ev=A.evaluate
     st=await ev("({x:__g.S.heroes.magma.x,y:__g.S.heroes.magma.y,g:__g.S.heroes.magma.onGround})"); print('start',st)
     # jump height
@@ -47,13 +47,13 @@ async def main():
     await ev("const e=__g.S;Object.assign(e.heroes.magma,{x:23*32+5,y:5*32-28,vx:0,vy:0});Object.assign(e.heroes.ice,{x:26*32+5,y:5*32-28,vx:0,vy:0})")
     await A.wait_for_timeout(400)
     print('won', await ev("__g.S.won"), await A.inner_text('#eText'))
-    await A.screenshot(path='/home/claude/tests/local.png')
+    await A.screenshot(path='/tmp/local.png')
     # ---- online via BroadcastChannel with lag
     H=await ctx.new_page(); H.on('pageerror',lambda e:errs.append('H:'+str(e)))
     G=await ctx.new_page(); G.on('pageerror',lambda e:errs.append('G:'+str(e)))
     await H.goto(URL+'?net=bc&lag=80'); await H.click('#bOnline'); await H.click('#bHost'); await H.wait_for_timeout(300)
     code=await H.inner_text('#lCode'); print("code",code)
-    await G.goto(URL+'?net=bc&lag=80#room-'+code); await G.wait_for_timeout(1500)
+    await G.goto(URL+'?net=bc&lag=80#room-'+code); await G.wait_for_timeout(1500); await H.evaluate('__g.pickLevel(0)'); await G.wait_for_timeout(500)
     hook="const S=__g.S;let ep=S.ep;setInterval(()=>{if(S.ep!==ep){console.log('DBG ep',ep,'->',S.ep,'dead',S.dead,'won',S.won);ep=S.ep}},5)"
     H.on('console',lambda m: m.text.startswith('DBG') and print('H',m.text)); G.on('console',lambda m: m.text.startswith('DBG') and print('G',m.text))
     await H.evaluate(hook); await G.evaluate(hook)
@@ -96,11 +96,11 @@ async def main():
     # third player -> full
     X=await ctx.new_page(); await X.goto(URL+'?net=bc#room-'+code); await X.wait_for_timeout(1200)
     print('third:', await X.inner_text('#lTitle'))
-    await G.screenshot(path='/home/claude/tests/guest.png')
+    await G.screenshot(path='/tmp/guest.png')
     # guest leaves
     await G.close(); await H.wait_for_timeout(600)
     print('host after leave', await H.inner_text('#lTitle'))
-    await A.reload(); await A.wait_for_timeout(400); await A.screenshot(path='/home/claude/tests/menu.png')
+    await A.reload(); await A.wait_for_timeout(400); await A.screenshot(path='/tmp/menu.png')
     print('ERRORS',errs)
     await b.close()
 asyncio.run(main())

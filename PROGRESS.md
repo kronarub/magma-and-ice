@@ -1,6 +1,7 @@
-# Progress — 2026-12-19, build 2026-12-19.23
+# Progress — 2026-12-19, build 2026-12-19.25
 
 ## Done
+- Level map screen (nodes + paths, locks, 4 "скоро" stubs) and level 2 «Верхний ярус» (button+lift, lever+door on the stairs). Levels live in `LEVELS`, `loadLevel(i)`; progress in localStorage `mi-prog`. Online: the host picks the level (snapshot fields `li`, `mp`); the guest sees a read-only map; progress is per player, not synced.
 - One level (30×16 tiles): lava/water/acid, two levers, a button, a door and a lift, gems, two exits.
 - Local play on one keyboard (Уголёк: A D W, Льдинка: arrows) and online by room link/QR/code (P2P, TURN in Settings when NAT blocks the direct path).
 - Netcode tuned for 200 ms ping (unreliable position channel, send-time interpolation, lag compensation for platforms/levers). Debug: log, 90 s game recording with per-second net stats, replay viewer, net panel (key I).
@@ -17,7 +18,8 @@
 ## Open decisions (ask the user)
 - Face-to-face layout: the user approved a sketch with each player's buttons rotated toward them; build .23 kept screen-direction arrows instead without asking. The user has not yet decided which way it should be (open question: with rotated buttons, should ◀ move the hero toward or away from the player who pressed it?).
 - Whether to remove the two-d-pad layout (`duo`) and other single-player layouts once the user has tested them.
-- Planned: more levels, each fitting one screen, short but possibly hard. No checkpoints needed.
+- Planned: more levels (4 stub nodes on the map), each fitting one screen, short but possibly hard. No checkpoints needed.
+- Level 2 was solved only by a bot (about 17 s); not played by a human yet. Old scripts in `tests/` other than `t.py` still click `#bLocal`/host and expect the game to start, they need `__g.pickLevel(0)` after.
 
 ## Next step
 Wait for the user's real-phone feedback on the touch layouts and the face-to-face decision above.
