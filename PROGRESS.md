@@ -1,0 +1,23 @@
+# Progress — 2026-12-19, build 2026-12-19.23
+
+## Done
+- One level (30×16 tiles): lava/water/acid, two levers, a button, a door and a lift, gems, two exits.
+- Local play on one keyboard (Уголёк: A D W, Льдинка: arrows) and online by room link/QR/code (P2P, TURN in Settings when NAT blocks the direct path).
+- Netcode tuned for 200 ms ping (unreliable position channel, send-time interpolation, lag compensation for platforms/levers). Debug: log, 90 s game recording with per-second net stats, replay viewer, net panel (key I).
+- UI redesign: full-viewport screens (title → online → lobby), HUD with gem sockets, pause (Esc), win screen, help, Settings, debug drawer; self-hosted Unbounded + Golos Text.
+- Settings: "if a hero dies" rule (restart level / respawn at start), touch layout, fullscreen on phones, net panel.
+- Touch layouts: side, row, over, pad (sector d-pad), drag, face (two players face to face, ◀ ▶ ▲ in each side strip), duo2 (two players, swipe halves), duo (two d-pads). Jump keeps running direction on touch. Hero switch for one-device play with one set of buttons.
+- Fullscreen button/F, auto fullscreen on phones, pull-to-refresh and reload protection, home-screen install (manifest).
+
+## Not verified
+- Nothing has been tried on a real phone since the touch layouts, fullscreen, orientation lock, home-screen install and the face layout were added (only Chrome device emulation).
+- Firefox and the fast `mi-pos` channel on a real network: untested since build .17.
+- `t.py` online win check failed once in ~35 runs and could not be reproduced; it now dumps both sides' state on failure.
+
+## Open decisions (ask the user)
+- Face-to-face layout: the user approved a sketch with each player's buttons rotated toward them; build .23 kept screen-direction arrows instead without asking. The user has not yet decided which way it should be (open question: with rotated buttons, should ◀ move the hero toward or away from the player who pressed it?).
+- Whether to remove the two-d-pad layout (`duo`) and other single-player layouts once the user has tested them.
+- Planned: more levels, each fitting one screen, short but possibly hard. No checkpoints needed.
+
+## Next step
+Wait for the user's real-phone feedback on the touch layouts and the face-to-face decision above.
