@@ -85,7 +85,7 @@ body.touch:is(.ov-open,:not(.ingame)) .tpad{visibility:hidden}
 /* ---------- Экраны поверх поля ---------- */
 .sc{position:fixed;inset:0;z-index:20;display:flex;overflow:auto;overscroll-behavior:contain;background:rgba(14,12,9,.84);padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .sc>*{margin:auto}
-#ovHelp,#ovLog{z-index:30}
+#ovHelp,#ovSet,#ovLog{z-index:30}
 .slab{width:min(520px,100%);background:var(--slab);border:1px solid var(--seam);border-top-color:var(--seam-hi);border-radius:6px;padding:26px 26px 24px;box-shadow:inset 0 1px 0 rgba(255,240,200,.05),0 24px 70px rgba(0,0,0,.6)}
 .slab h2{font:600 24px/1.2 var(--disp);margin-bottom:10px}
 .slab h3{font:600 16px/1.3 var(--body);margin:22px 0 8px;color:var(--ink)}
@@ -147,7 +147,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
 .spin{flex:none;width:14px;height:14px;border:2px solid var(--rune);border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(1turn)}}
 .lobfoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:20px}
-.lobfoot .btn{flex:0 1 auto;min-width:140px}.lobl{display:flex;gap:22px;margin-left:auto}
+.lobfoot .btn{flex:0 1 auto;min-width:140px}.lobl{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px;margin-left:auto}
 @media (max-width:560px){.share{grid-template-columns:1fr;justify-items:center;text-align:center}.share .acts{width:100%}#lCode{font-size:34px}.lobfoot .btn{flex:1 1 100%}.lobl{margin:0 auto}}
 
 @media (max-height:520px){.slab{padding:16px 20px}.slab h2{font-size:20px;margin-bottom:8px}.slab h3{margin:14px 0 6px}.col{gap:8px}.slab .btn{min-height:44px;padding-block:8px}#ovPause .keys{display:none}.acts{margin-top:14px}}
@@ -166,6 +166,9 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
 .rules{display:grid;gap:12px;margin-top:6px;color:var(--sand)}
 .rules b{color:var(--ink);font-weight:600}
 .rules p{max-width:62ch}
+#ovSet .slab{width:min(600px,100%)}
+.chk{display:flex;gap:10px;align-items:flex-start;color:var(--sand);cursor:pointer;min-height:44px;padding-top:4px}
+.chk input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--rune);flex:none}
 
 /* Отладка — отдельный ящик снизу, моноширинный только здесь */
 #ovLog{background:rgba(14,12,9,.6)}
@@ -240,7 +243,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
       <button class="btn pri" id="bOnline">Играть по сети</button>
       <button class="btn" id="bLocal">Играть вдвоём здесь</button>
     </div>
-    <div class="links"><button class="txt" id="bHelp">Как играть</button><button class="txt" id="bDebugMenu">Отладка</button></div>
+    <div class="links"><button class="txt" id="bHelp">Как играть</button><button class="txt" id="bSet">Настройки</button><button class="txt" id="bDebugMenu">Отладка</button></div>
   </div>
 </section>
 
@@ -277,7 +280,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
     <div id="lCodeOnly" hidden><p class="codecap">Код комнаты</p><div id="lCode2" style="font:600 32px/1.1 var(--disp);letter-spacing:.06em;color:var(--rune)"></div></div>
     <p id="lStatus"><span class="spin"></span>Ждём напарника…</p>
     <p class="note" id="lHint" hidden></p>
-    <div class="lobfoot"><button class="btn" id="bBack">В меню</button><span class="lobl"><button class="txt" id="bRetry">Подключиться заново</button><button class="txt" id="bLogs">Отладка</button></span></div>
+    <div class="lobfoot"><button class="btn" id="bBack">В меню</button><span class="lobl"><button class="txt" id="bRetry">Подключиться заново</button><button class="txt" id="bSetL">Настройки</button><button class="txt" id="bLogs">Отладка</button></span></div>
   </div>
 </section>
 
@@ -291,7 +294,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
       <button class="btn" id="bMenuP">В меню</button>
     </div>
     <div class="keys"><b class="m">Уголёк</b><span><kbd>A</kbd> <kbd>D</kbd> бег, <kbd>W</kbd> прыжок</span><b class="i">Льдинка</b><span><kbd>←</kbd> <kbd>→</kbd> бег, <kbd>↑</kbd> прыжок</span></div>
-    <div class="links" style="justify-content:flex-start;gap:24px;margin-top:10px"><button class="txt" id="bHelpP">Как играть</button><button class="txt" id="bNetP">Панель сети</button><button class="txt" id="bLogsP">Отладка</button></div>
+    <div class="links" style="justify-content:flex-start;gap:24px;margin-top:10px"><button class="txt" id="bHelpP">Как играть</button><button class="txt" id="bSetP">Настройки</button><button class="txt" id="bLogsP">Отладка</button></div>
   </div>
 </section>
 
@@ -323,13 +326,27 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
   </div>
 </section>
 
+<section class="sc" id="ovSet" hidden aria-label="Настройки">
+  <div class="slab">
+    <h2>Настройки</h2>
+    <h3 style="margin-top:6px">Сервер-посредник (TURN)</h3>
+    <p class="note">Нужен, если игроки видят друг друга, но соединиться не могут. Так бывает в мобильном интернете и в рабочих сетях: тогда игра идёт через этот сервер.</p>
+    <p class="note">Бесплатный можно взять на metered.ca: зарегистрируйтесь, затем TURN Server → Add Credential → Show ICE Servers Array, и вставьте сюда весь показанный код. Настройка хранится только в этом браузере, лучше задать её у обоих игроков. Не выкладывайте её в открытый доступ: в ней пароль.</p>
+    <textarea id="turnIn" spellcheck="false" style="width:100%;height:96px;font:12px/1.45 var(--mono);margin-top:6px" aria-label="Данные сервера-посредника" placeholder='[{"urls":"turn:example.relay.metered.ca:80","username":"…","credential":"…"}]'></textarea>
+    <div class="acts" style="margin-top:10px"><button class="btn pri" id="bTurnSave">Сохранить</button><button class="btn" id="bTurnTest">Проверить</button><button class="btn" id="bTurnClear">Убрать</button></div>
+    <p class="note" id="turnStatus" style="margin-top:8px"></p>
+    <h3>Панель сети</h3>
+    <label class="chk"><input type="checkbox" id="setNet"><span>Показывать под полем подробную статистику соединения. Клавиша <kbd>I</kbd> включает и выключает её во время игры.</span></label>
+    <div class="acts"><button class="btn" id="bSetClose">Готово</button></div>
+  </div>
+</section>
+
 <section class="sc" id="ovLog" hidden aria-label="Отладка">
   <div class="drawer">
     <div class="dhead"><h2>Отладка</h2><button class="btn" id="bLogClose">Закрыть</button></div>
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" aria-controls="tabLog" id="tbLog">Журнал</button>
       <button role="tab" aria-selected="false" aria-controls="tabRec" id="tbRec">Запись игры</button>
-      <button role="tab" aria-selected="false" aria-controls="tabTurn" id="tbTurn">TURN-сервер</button>
     </div>
     <div role="tabpanel" id="tabLog">
       <p class="note">События подключения. Паролей и личных данных здесь нет, код комнаты есть.</p>
@@ -344,13 +361,6 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
       <textarea id="rpIn" spellcheck="false" placeholder="Вставьте запись: текст, начинающийся с MI1:, или JSON" aria-label="Запись для просмотра" style="height:90px"></textarea>
       <div class="acts"><button class="btn pri" id="bRpOpen">Воспроизвести</button><label class="btn" style="display:inline-grid;place-items:center">Открыть файл<input type="file" id="rpFile" accept=".json,.txt,application/json,text/plain" hidden></label></div>
     </div>
-    <div role="tabpanel" id="tabTurn" hidden>
-      <p class="note">Нужен, когда браузеры нашли друг друга, но прямое соединение не пробивается: в журнале «peer-connect-failed» или «нужен TURN». Так бывает за строгим NAT, часто на мобильном интернете.</p>
-      <p class="note">Бесплатно: зарегистрируйтесь на metered.ca → TURN Server → Add Credential → Show ICE Servers Array и вставьте сюда, можно прямо кусок кода целиком. Настройка хранится только в этом браузере, лучше задать её у обоих игроков. В публичный репозиторий её не кладите: пароль увидят все.</p>
-      <textarea id="turnIn" spellcheck="false" style="height:90px" aria-label="Настройки TURN" placeholder='[{"urls":"turn:example.relay.metered.ca:80","username":"…","credential":"…"}]'></textarea>
-      <div class="acts"><button class="btn pri" id="bTurnSave">Сохранить TURN</button><button class="btn" id="bTurnTest">Проверить TURN</button><button class="btn" id="bTurnClear">Убрать</button></div>
-      <p class="note" id="turnStatus"></p>
-    </div>
   </div>
 </section>
 
@@ -362,7 +372,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.18';
+const BUILD='2026-12-19.19';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -757,8 +767,8 @@ const DiagPC=typeof RTCPeerConnection==='undefined'?null:class extends RTCPeerCo
     log(`PC#${this._id}: СОЕДИНЕНИЕ НЕ УДАЛОСЬ. Свои кандидаты:`,L,'| кандидаты напарника:',R);
     let h;
     if(!Object.keys(R).length)h='От напарника не пришло данных для соединения. Пусть он обновит страницу и откроет ссылку заново.';
-    else if(!has(L,'relay')&&!has(R,'relay'))h='Прямое соединение не получилось. Нужен сервер-посредник: откройте «Отладка» → «TURN-сервер» и добавьте его.';
-    else h='Сервер-посредник не помог. Проверьте его логин и пароль: «Отладка» → «TURN-сервер» → «Проверить TURN».';
+    else if(!has(L,'relay')&&!has(R,'relay'))h='Прямое соединение не получилось. Нужен сервер-посредник: откройте «Настройки» → «Сервер-посредник» и добавьте его.';
+    else h='Сервер-посредник не помог. Проверьте его логин и пароль: «Настройки» → «Проверить».';
     log('Диагноз:',!Object.keys(R).length?'от напарника не пришло ни одного ICE-кандидата (его сторона или сигнализация)':!has(L,'relay')&&!has(R,'relay')?'прямой путь через NAT не пробился, relay-кандидатов нет ни у кого — нужен TURN':'relay-кандидаты были, но пара не сложилась — проверить логин/пароль TURN и ошибки ICE-сервера');iceFailHint(h);
   }
 };
@@ -802,7 +812,7 @@ async function trysteroNet(code){
   log(turn?`TURN из настроек: ${turn.length} записей`:'TURN не настроен (только STUN)');
   log('joinRoom',{appId:APP_ID,room:code});
   const room=mod.joinRoom(cfg,code);
-  room.onError?.(e=>{log('Ошибка комнаты:',e&&e.code,e&&e.message||e);if(e&&e.code==='peer-connect-failed')scheduleRetry();if(e&&e.code==='peer-connect-failed'&&!iceHint)iceFailHint(loadTurn()?'Сервер-посредник не помог. Проверьте его логин и пароль: «Отладка» → «TURN-сервер» → «Проверить TURN».':'Прямое соединение не получилось. Нужен сервер-посредник: откройте «Отладка» → «TURN-сервер» и добавьте его.')});
+  room.onError?.(e=>{log('Ошибка комнаты:',e&&e.code,e&&e.message||e);if(e&&e.code==='peer-connect-failed')scheduleRetry();if(e&&e.code==='peer-connect-failed'&&!iceHint)iceFailHint(loadTurn()?'Сервер-посредник не помог. Проверьте его логин и пароль: «Настройки» → «Проверить».':'Прямое соединение не получилось. Нужен сервер-посредник: откройте «Настройки» → «Сервер-посредник» и добавьте его.')});
   room.ready?.then(()=>log('room.ready: комната готова, ждём напарника через релеи')).catch(e=>log('room.ready ошибка',e));
   if(mod.getRelaySockets)watchRelays(mod.getRelaySockets);
   room.onPeerJoin(c=>{log('Пир подключился:',c.peerId,'user',c.userId);setTimeout(()=>watchPc(room,c.peerId),0)});
@@ -1021,7 +1031,7 @@ function showLobbyMsg(title,text,spin){
   if(text){$('lCode').textContent='';$('lShare').hidden=true;setStatus(text,false)}
   else{$('lShare').hidden=S.mode!=='host';setStatus(S.mode==='host'?'Ждём напарника…':'Ищем комнату…',spin)}
 }
-const SCREENS=['ovMenu','ovOnline','ovLobby','ovPause','ovEnd','ovHelp','ovLog'];
+const SCREENS=['ovMenu','ovOnline','ovLobby','ovPause','ovEnd','ovHelp','ovSet','ovLog'];
 function hideScreens(){for(const id of SCREENS)$(id).hidden=true;paused=false}
 function toMenu(){leaveOnline();S.mode=null;S.started=false;hideScreens();$('ovMenu').hidden=false;setUrl(location.pathname+location.search)}
 const inGame=()=>!!S.mode&&!REPLAY&&$('ovMenu').hidden&&$('ovOnline').hidden&&$('ovLobby').hidden&&$('ovEnd').hidden;
@@ -1091,12 +1101,15 @@ $('bHelp').onclick=openHelp;$('bHelpP').onclick=openHelp;$('bHelpClose').onclick
 $('bPause').onclick=openPause;$('bResume').onclick=closePause;
 $('bRestartP').onclick=()=>{closePause();requestRestart()};
 $('bMenuP').onclick=toMenu;$('bLogsP').onclick=()=>openLog();
-$('bNetP').onclick=()=>{setDbg(!dbgVisible());closePause()};
+const openSet=()=>{showTurnStatus();$('setNet').checked=!!dbgOn;$('ovSet').hidden=false;$('bSetClose').focus()};
+$('bSet').onclick=openSet;$('bSetP').onclick=openSet;$('bSetL').onclick=openSet;$('bSetClose').onclick=()=>{$('ovSet').hidden=true};
+$('setNet').onchange=e=>setDbg(e.target.checked);
 document.querySelector('.heropick').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const h=PICK==='magma'?'ice':'magma';setPick(h);document.querySelector(`.ph[data-h=${h}]`).focus()});
 addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   if(!$('ovLog').hidden){$('ovLog').hidden=true;return}
   if(!$('ovHelp').hidden){$('ovHelp').hidden=true;return}
+  if(!$('ovSet').hidden){$('ovSet').hidden=true;return}
   if(!$('ovOnline').hidden){$('bOnBack').click();return}
   if(!$('ovPause').hidden){closePause();return}
   if(inGame())openPause();
