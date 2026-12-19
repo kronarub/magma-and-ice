@@ -101,6 +101,11 @@ body.touch[data-ctl=pad] #tL button,body.touch[data-ctl=duo] .tpad button{displa
 body.touch[data-ctl=pad] #tL .dpad,body.touch[data-ctl=duo] .dpad{display:block}
 body.touch:is([data-ctl=drag],[data-ctl=duo2]) .tpad{display:none}body.touch:is([data-ctl=drag],[data-ctl=duo2]) #play{display:block}body.touch[data-ctl=drag] .dz:not(.dz2),body.touch[data-ctl=duo2] .dz2{display:block}
 body.touch:is([data-ctl=duo],[data-ctl=pad]) #tL{margin-left:18px}body.touch[data-ctl=duo] #tR{margin-right:18px} /* подальше от края: мешает чехол */
+/* Вдвоём лицом к лицу: телефон лежит между игроками, у каждого ◀ ▶ ▲ в своей боковой полосе; стрелки показывают, куда герой двинется на экране */
+.face{display:none;flex-direction:column;align-items:center;gap:10px}.frow{display:flex;gap:8px}
+body.touch[data-ctl=face] .tpad>button,body.touch[data-ctl=face] .dpad{display:none}body.touch[data-ctl=face] .face{display:flex}
+#tL .face button,#tR .face button{width:52px;height:52px}#tL .face button{border-color:var(--magma)}#tR .face button{border-color:var(--ice)}
+body.touch[data-ctl=face] #tL{margin-left:12px}body.touch[data-ctl=face] #tR{margin-right:12px}
 @media (max-height:440px){.dpad{width:128px;height:128px}.dpad .pl,.dpad .pr{top:53px}.dpad .pu{left:53px}}
 .ctls{display:grid;gap:4px}.ctls label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;color:var(--sand);cursor:pointer}
 .ctls input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--rune);flex:none}.ctls b{color:var(--ink);font-weight:600;margin-right:4px}
@@ -235,7 +240,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
 </svg>
 <div id="stage">
  <div id="play">
-  <div class="tpad" id="tL"><button type="button" data-k="l" aria-label="Влево"><svg><use href="#iL"/></svg></button><button type="button" data-k="r" aria-label="Вправо"><svg><use href="#iR"/></svg></button><div class="dpad" data-z="pad" data-side="L" aria-label="Крестовина"><svg class="pl"><use href="#iL"/></svg><svg class="pr"><use href="#iR"/></svg><svg class="pu"><use href="#iU"/></svg></div></div>
+  <div class="tpad" id="tL"><button type="button" data-k="l" aria-label="Влево"><svg><use href="#iL"/></svg></button><button type="button" data-k="r" aria-label="Вправо"><svg><use href="#iR"/></svg></button><div class="dpad" data-z="pad" data-side="L" aria-label="Крестовина"><svg class="pl"><use href="#iL"/></svg><svg class="pr"><use href="#iR"/></svg><svg class="pu"><use href="#iU"/></svg></div><div class="face" data-side="L"><button type="button" data-k="j" data-side="L" aria-label="Прыжок"><svg><use href="#iU"/></svg></button><div class="frow"><button type="button" data-k="l" data-side="L" aria-label="Влево"><svg><use href="#iL"/></svg></button><button type="button" data-k="r" data-side="L" aria-label="Вправо"><svg><use href="#iR"/></svg></button></div></div></div>
   <div id="frame">
    <div id="hud">
     <div class="hl"><button type="button" id="bPause" aria-label="Пауза" title="Пауза (Esc)"><svg><use href="#iP"/></svg></button><button type="button" id="bFull" hidden aria-label="Во весь экран" title="Во весь экран (F)"><svg><use href="#iF"/></svg></button><button type="button" id="bSwap" hidden aria-label="Переключить героя"></button></div>
@@ -250,7 +255,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
     <div id="banner" hidden></div>
    </div>
   </div>
-  <div class="tpad" id="tR"><button type="button" data-k="j" aria-label="Прыжок"><svg><use href="#iU"/></svg></button><div class="dpad" data-z="pad" data-side="R" aria-label="Крестовина"><svg class="pl"><use href="#iL"/></svg><svg class="pr"><use href="#iR"/></svg><svg class="pu"><use href="#iU"/></svg></div></div>
+  <div class="tpad" id="tR"><button type="button" data-k="j" aria-label="Прыжок"><svg><use href="#iU"/></svg></button><div class="dpad" data-z="pad" data-side="R" aria-label="Крестовина"><svg class="pl"><use href="#iL"/></svg><svg class="pr"><use href="#iR"/></svg><svg class="pu"><use href="#iU"/></svg></div><div class="face" data-side="R"><button type="button" data-k="j" data-side="R" aria-label="Прыжок"><svg><use href="#iU"/></svg></button><div class="frow"><button type="button" data-k="l" data-side="R" aria-label="Влево"><svg><use href="#iL"/></svg></button><button type="button" data-k="r" data-side="R" aria-label="Вправо"><svg><use href="#iR"/></svg></button></div></div></div>
  <div class="dz" data-z="drag"></div><div class="dz" data-z="jump"></div><div class="dz dz2" data-z="swipe" data-side="L"></div><div class="dz dz2" data-z="swipe" data-side="R"></div>
  </div>
  <p id="rot">Поверните телефон, чтобы поле стало крупнее</p>
@@ -379,6 +384,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
       <label><input type="radio" name="ctl" value="over"><span><b>Кнопки поверх поля</b> полупрозрачные, поле крупнее</span></label>
       <label><input type="radio" name="ctl" value="pad"><span><b>Крестовина</b> бег и прыжок одним пальцем: сдвиньте палец вверх, чтобы прыгнуть на бегу</span></label>
       <label><input type="radio" name="ctl" value="drag"><span><b>Без кнопок</b> ведите пальцем по левой половине экрана — бег, касание справа — прыжок</span></label>
+      <label><input type="radio" name="ctl" value="face"><span><b>Вдвоём лицом к лицу</b> телефон лежит между вами: Уголёк сидит слева, Льдинка справа, у каждого ◀ ▶ ▲ в своей полосе у края, поле ничем не закрыто</span></label>
       <label><input type="radio" name="ctl" value="duo2"><span><b>Вдвоём: свайпы</b> левая половина экрана — Уголёк, правая — Льдинка. Палец в любом месте своей половины: ведите вбок — бег, взмах вверх — прыжок</span></label>
       <label><input type="radio" name="ctl" value="duo"><span><b>Вдвоём: крестовины</b> у каждого героя своя крестовина по краям</span></label>
     </div>
@@ -423,7 +429,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.22';
+const BUILD='2026-12-19.23';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -1106,7 +1112,7 @@ function showEnd(){
   $('bAgain').focus();
 }
 const rnd=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)s+=a[x%a.length];return s};
-$('bLocal').onclick=()=>{unlockAudio();recReset();log('=== Локальная игра');S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=true;hideScreens();touchHero='magma';toast(document.body.classList.contains('touch')?(CTL==='duo2'?'Левая половина — Уголёк, правая — Льдинка. Вбок — бег, вверх — прыжок':CTL==='duo'?'Слева управляет Уголёк, справа — Льдинка':'Под пальцами Уголёк. Ромб вверху переключает героя'):'Уголёк: A D W. Льдинка: стрелки.')};
+$('bLocal').onclick=()=>{unlockAudio();recReset();log('=== Локальная игра');S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=true;hideScreens();touchHero='magma';toast(document.body.classList.contains('touch')?(CTL==='face'?'Слева кнопки Уголька, справа — Льдинки':CTL==='duo2'?'Левая половина — Уголёк, правая — Льдинка. Вбок — бег, вверх — прыжок':CTL==='duo'?'Слева управляет Уголёк, справа — Льдинка':'Под пальцами Уголёк. Ромб вверху переключает героя'):'Уголёк: A D W. Льдинка: стрелки.')};
 function setPick(h){PICK=h;try{localStorage.setItem('mi-pick',h)}catch{}
   document.querySelectorAll('.ph').forEach(b=>{const on=b.dataset.h===h;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1})}
 document.querySelectorAll('.ph').forEach(b=>b.onclick=()=>setPick(b.dataset.h));setPick(PICK);
@@ -1136,8 +1142,8 @@ let touchHero='magma';
 const SW={run:14,jump:26,down:12,max:40}; // пороги свайпа в пикселях экрана: начать бег, прыжок, подтяжка точки вниз и вбок // в игре вдвоём здесь одними кнопками — какой герой сейчас под пальцами
 const ptr=new Map(),pressT={};let held=new Set();
 function setCtl(c){CTL=c;document.body.dataset.ctl=c;try{localStorage.setItem('mi-ctl',c)}catch{}ptr.clear();syncTouch();for(const r of document.querySelectorAll('input[name=ctl]'))r.checked=r.value===c}
-const swapOn=()=>document.body.classList.contains('touch')&&S.mode==='local'&&CTL!=='duo'&&CTL!=='duo2';
-const heroFor=el=>S.mode&&S.mode!=='local'&&S.me?S.me:(CTL==='duo'||CTL==='duo2')&&el.dataset.side?(el.dataset.side==='L'?'magma':'ice'):touchHero;
+const swapOn=()=>document.body.classList.contains('touch')&&S.mode==='local'&&!['duo','duo2','face'].includes(CTL);
+const heroFor=el=>S.mode&&S.mode!=='local'&&S.me?S.me:['duo','duo2','face'].includes(CTL)&&el.dataset.side?(el.dataset.side==='L'?'magma':'ice'):touchHero;
 function syncTouch(){ // нажатое = объединение всех пальцев; отпускаем только то, что нажимали касанием
   const u=new Set();for(const p of ptr.values())for(const c of p.codes)u.add(c);
   const now=performance.now(); // короткий тап держим хотя бы 70 мс, иначе он может проскочить между кадрами игры
