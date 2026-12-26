@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Автопрохождение уровней: бот ищет ввод для обоих героев, проходит уровень настоящим tick()
-// и даёт время прохождения. Если для уровня есть tests/routes/L<номер>.js, бот идёт по нему
+// и даёт время прохождения. Если для уровня есть маршрут в routes.js, бот идёт по нему
 // (проверка за секунды); иначе ищет путь сам (минуты, находит не всегда).
 // Запуск из корня репозитория (сервер не нужен):
 //   node tests/bot.js                 все уровни: двери + все самоцветы
@@ -143,47 +143,20 @@ function solveInPage({lv,needGems,maxMoves,K,cap,reachOnly}){
     steps:plan.map(n=>(n.i?'Льдинка':'Уголёк')+' → '+n.target),script};
 }
 
-// Проход по заранее заданному маршруту tests/routes/L<номер>.js (быстро, секунды).
-// Маршрут: для каждого героя список точек [колонка, ряд пола под ногами] и ожиданий {wait:()=>bool}.
-function followInPage({lv,planSrc}){
-  const g=__g,B=g.bot,S=g.S,T=32,keys=g.keys;
-  S.mode='local';g.pickLevel(lv);
-  if(g.LV!==lv){B.loadLevel(lv);B.resetLevel();S.started=true}
-  const KS={magma:['KeyA','KeyD','KeyW'],ice:['ArrowLeft','ArrowRight','ArrowUp']};
-  const solid=(c,r)=>g.solidCh(g.tileAt(c,r))||S.plats.some(p=>p.x<=c*T+16&&p.x+p.w>c*T+16&&p.y<=r*T+16&&p.y+p.h>r*T+16);
-  const bad=(t,c,r)=>{const k=g.KILLS[g.tileAt(c,r)];return k&&(k==='both'||k===t)};
-  function walk(t,tx,tyRow){
-    const h=S.heroes[t],[L,R,J]=KS[t];
-    const cx=h.x+h.w/2,fr=Math.round((h.y+h.h)/T);
-    if(h.onGround&&Math.abs(cx-tx)<7&&(tyRow==null||fr===tyRow))return true;
-    const dir=Math.sign(tx-cx)||1;if(Math.abs(cx-tx)>=5)keys.add(dir>0?R:L);
-    const ac=Math.floor((cx+dir*20)/T),ac2=Math.floor((cx+dir*8)/T);
-    let jump=false;
-    if(h.onGround){
-      if(solid(ac,fr-1)||(tyRow!=null&&tyRow<fr&&solid(ac,fr-2)&&!solid(ac,fr-3)))jump=true;
-      const fl=solid(ac,fr)&&!bad(t,ac,fr);if(!fl&&!solid(ac2,fr)&&!(tyRow!=null&&tyRow>fr))jump=true;
-      if(bad(t,ac,fr))jump=true;
-    }
-    if(jump||(!h.onGround&&h.vy<0))keys.add(J);
-    return false;
-  }
-  const feet=t=>Math.round((S.heroes[t].y+S.heroes[t].h)/T),col=t=>Math.floor((S.heroes[t].x+11)/T);
-  const P=eval('('+planSrc+')')({S,T,feet,col});
-  const st={magma:0,ice:0},L=B.level();
+// Проход по маршруту из routes.js: тот же бот, что и в кнопке «Показать прохождение» (секунды).
+async function followInPage(lv){
+  const g=__g,S=g.S,T=32;
+  S.mode='local';
+  if(!await g.showDemo(lv))return{ok:false,why:'не запустился показ прохождения',gems:0,total:0};
+  const B=g.bot,L=B.level();
   const info=()=>({gems:S.gems.size,total:L.GEMS.length,levers:L.LEVERS.length,buttons:L.BUTTONS.length});
-  const where=()=>['magma','ice'].map(t=>`${t==='magma'?'Уголёк':'Льдинка'} на колонке ${col(t)}, ряд ${feet(t)}, точка ${st[t]+1}`).join('; ');
+  const where=()=>['magma','ice'].map(t=>{const h=S.heroes[t];return`${t==='magma'?'Уголёк':'Льдинка'} на колонке ${Math.floor((h.x+11)/T)}, ряд ${Math.round((h.y+h.h)/T)}, точка ${g.DEMO.st[t]+1}`}).join('; ');
   for(let f=0;f<20000;f++){
-    for(const t of ['magma','ice']){
-      const w=P[t][st[t]];for(const k of KS[t])keys.delete(k);
-      if(!w)continue;
-      if(w.wait){if(w.wait())st[t]++;continue}
-      if(walk(t,w[0]*T+16,w[1]))st[t]++;
-    }
-    B.particles.length=0;g.tick();
-    if(S.dead){keys.clear();return{...info(),ok:false,why:'погиб '+(S.dead==='magma'?'Уголёк':'Льдинка')+'; '+where()}}
-    if(S.won){keys.clear();return{...info(),ok:true,frames:S.time}}
+    g.tick();
+    if(S.dead)return{...info(),ok:false,why:'погиб '+(S.dead==='magma'?'Уголёк':'Льдинка')+'; '+where()};
+    if(S.won)return{...info(),ok:true,frames:S.time};
   }
-  keys.clear();return{...info(),ok:false,why:'маршрут застрял: '+where()};
+  return{...info(),ok:false,why:'маршрут застрял: '+where()};
 }
 
 // Оценка для живых игроков. Это допущение, а не измерение: заменить коэффициенты, когда будут реальные времена.
@@ -211,15 +184,16 @@ const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s)%60).padStart(2,'0');
   const url=`http://localhost:${srv.address().port}/index.html`;
   const browser=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
   const probe=await browser.newPage();await probe.goto(url);await probe.waitForFunction('window.__g&&window.__g.bot',null,{timeout:15000});
-  const names=await probe.evaluate('__g.bot.names');await probe.close();
+  const names=await probe.evaluate('__g.bot.names');
+  await probe.addScriptTag({url:'routes.js'});const routes=await probe.evaluate('window.ROUTES.length');await probe.close();
   const out=[];let bad=0;
   for(let lv=0;lv<names.length;lv++){
     if(only.length&&!only.includes(lv+1))continue;
     let r;
-    const routeFile=path.join(__dirname,'routes',`L${lv+1}.js`),useRoute=!REACH&&!args.includes('--search')&&fs.existsSync(routeFile);
+    const useRoute=!REACH&&!args.includes('--search')&&lv<routes;
     if(useRoute){
       const page=await browser.newPage();await page.goto(url);await page.waitForFunction('window.__g&&window.__g.bot');
-      try{r=await page.evaluate(followInPage,{lv,planSrc:require(routeFile).toString()})}
+      try{r=await page.evaluate(followInPage,lv)}
       catch(e){r={ok:false,why:e.message.split('\n')[0]}}
       await page.close();
     }else{

@@ -5,7 +5,8 @@
 `node tests/bot.js` (node + playwright, no server needed) plays all levels and prints passed/failed,
 gems taken, bot time and an estimate for people. Exit code 1 if any level fails. About 2 s with routes.
 
-- `tests/routes/L<n>.js` is a hand-written route for level n. After editing a level, edit its route:
+- `routes.js` (repo root) holds a hand-written route per level; the game uses the same routes for
+  «Показать прохождение» on the level map. After editing a level, edit its route:
   per hero a list of `[column, floor row under the feet]` points and `{wait:()=>bool}` steps.
   A route proves the exits are reachable, not that every gem is.
 - No route (or `--search`): the bot searches for a path itself, using the real physics. Minutes per level,

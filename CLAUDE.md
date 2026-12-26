@@ -4,7 +4,7 @@ Browser co-op puzzle platformer (two heroes: Уголёк/magma, Льдинка/
 
 ## Hard constraints
 - Static GitHub Pages only, no own server. Online = WebRTC P2P via Trystero 0.27 (Nostr signaling, `PREFERRED_RELAYS`), loaded from jsdelivr.
-- The whole game is one `index.html` (styles + module script). Extra files: `vendor/qrcode.js`, `fonts/` (OFL), `manifest.webmanifest`, `icon-*.png`.
+- The whole game is one `index.html` (styles + module script). Extra files: `vendor/qrcode.js`, `routes.js` (bot walkthrough per level, edit together with the level), `fonts/` (OFL), `manifest.webmanifest`, `icon-*.png`.
 - Never commit TURN credentials (the repo is public); they live in the player's localStorage `mi-turn`.
 - Bump `const BUILD='YYYY-MM-DD.N'` on every gameplay/network change: players with different builds get a warning.
 

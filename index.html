@@ -197,6 +197,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
 #ovEnd .slab{text-align:center}
 #ovMap{background:radial-gradient(ellipse 70% 70% at 50% 45%,rgba(26,21,14,.96),rgba(14,12,9,.99) 85%)}
 #ovMap .mapw{width:min(860px,100%);text-align:center}
+#bDemo[aria-pressed="true"]{border-color:var(--rune);color:var(--rune)}
 #ovMap h2{font:600 28px/1.2 var(--disp);margin-bottom:6px}
 #mapSvg{width:100%;height:auto;max-height:62vh;display:block;margin:10px auto 0;background:linear-gradient(#1b170f,#14110b);border:1px solid var(--seam);border-radius:6px;box-shadow:inset 0 0 60px rgba(0,0,0,.55)}
 #mapSvg .path{fill:none;stroke:#4a4030;stroke-width:6;stroke-linecap:round;stroke-dasharray:2 12}
@@ -365,7 +366,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
     <h2>Карта храма</h2>
     <p class="note" id="mapNote"></p>
     <svg id="mapSvg" viewBox="0 0 800 400" role="group" aria-label="Уровни"></svg>
-    <div class="acts"><button class="btn" id="bMapBack">В меню</button></div>
+    <div class="acts"><button class="btn" id="bDemo" aria-pressed="false">Показать прохождение</button><button class="btn" id="bMapBack">В меню</button></div>
   </div>
 </section>
 
@@ -470,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.12';
+const BUILD='2026-12-26.13';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -790,6 +791,7 @@ function resetLevel(){
   S.time=0;S.won=false;S.dead=null;S.deadT=0;S.deaths=0;S.rip=null;if(S.mode!=='guest')S.respawn=RULE==='respawn';for(const k in deadCause)delete deadCause[k];
   pendingLever={};remote.buf=[];remote.last=null;remote.seq=-1;
   particles.length=0;$('ovEnd').hidden=true;
+  if(DEMO)demoReset(); // рестарт во время показа — бот начинает маршрут заново
 }
 const localTypes=()=>S.mode==='local'?['magma','ice']:S.mode?[S.me]:[];
 const remoteType=()=>S.mode==='host'||S.mode==='guest'?OTHER[S.me]:null;
@@ -810,9 +812,45 @@ addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>keys.clear());
 const NOIN={l:false,r:false,j:false};
 function inputFor(type){
+  if(DEMO)return DEMO.inp[type];
   const k=c=>keys.has(c);
   const A={l:k('KeyA'),r:k('KeyD'),j:k('KeyW')},B={l:k('ArrowLeft'),r:k('ArrowRight'),j:k('ArrowUp')};
   return type==='magma'?A:B; // огонь — буквы, вода — стрелки, и вдвоём за клавиатурой, и онлайн
+}
+
+// ================== Показ прохождения ==================
+// Бот идёт по маршруту из routes.js и «нажимает» влево, вправо и прыжок; физика и мир — обычные.
+let DEMO=null; // {plan, st: номер точки каждого героя, inp: что сейчас нажато}
+function loadRoutes(){
+  return window.ROUTES?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='routes.js?v='+BUILD;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('routes.js не загрузился'))};document.head.append(s)});
+}
+function demoReset(){
+  const feet=t=>Math.round((S.heroes[t].y+S.heroes[t].h)/T),col=t=>Math.floor((S.heroes[t].x+11)/T);
+  DEMO={plan:window.ROUTES[LV]({S,T,feet,col}),st:{magma:0,ice:0},inp:{magma:NOIN,ice:NOIN}};
+}
+function demoWalk(t,tx,row){ // дойти до колонки и встать: true, когда на месте
+  const h=S.heroes[t],cx=h.x+h.w/2,fr=Math.round((h.y+h.h)/T),inp={l:false,r:false,j:false};
+  const solid=(c,r)=>solidCh(tileAt(c,r))||S.plats.some(p=>p.x<=c*T+16&&p.x+p.w>c*T+16&&p.y<=r*T+16&&p.y+p.h>r*T+16);
+  const bad=(c,r)=>{const k=KILLS[tileAt(c,r)];return k&&(k==='both'||k===t)};
+  if(h.onGround&&Math.abs(cx-tx)<7&&(row==null||fr===row))return true;
+  const dir=Math.sign(tx-cx)||1;if(Math.abs(cx-tx)>=5)inp[dir>0?'r':'l']=true;
+  const ac=Math.floor((cx+dir*20)/T),ac2=Math.floor((cx+dir*8)/T);
+  let jump=false;
+  if(h.onGround){ // стена или ступень впереди, обрыв, смертельный пол
+    if(solid(ac,fr-1)||(row!=null&&row<fr&&solid(ac,fr-2)&&!solid(ac,fr-3)))jump=true;
+    if(!(solid(ac,fr)&&!bad(ac,fr))&&!solid(ac2,fr)&&!(row!=null&&row>fr))jump=true;
+    if(bad(ac,fr))jump=true;
+  }
+  inp.j=jump||(!h.onGround&&h.vy<0);
+  DEMO.inp[t]=inp;return false;
+}
+function demoStep(){
+  for(const t of ['magma','ice']){
+    const w=DEMO.plan[t][DEMO.st[t]];DEMO.inp[t]=NOIN;
+    if(!w)continue;
+    if(w.wait){if(w.wait())DEMO.st[t]++;continue}
+    if(demoWalk(t,w[0]*T+16,w[1]))DEMO.st[t]++;
+  }
 }
 
 // ================== Мир: кнопки, рычаги, платформы ==================
@@ -939,6 +977,7 @@ function tick(){
   if(REPLAY){replayTick();return}
   if(!S.mode)return;
   if(paused&&S.mode==='local')return;
+  if(DEMO&&!S.won&&!S.dead)demoStep();
   updateButtons();updatePlats();
   const frozen=S.won||!!S.dead;
   for(const t of localTypes()){
@@ -1389,7 +1428,7 @@ function showLobbyMsg(title,text,spin){
 }
 const SCREENS=['ovMap','ovMenu','ovOnline','ovLobby','ovPause','ovEnd','ovHelp','ovSet','ovLog'];
 function hideScreens(){for(const id of SCREENS)$(id).hidden=true;paused=false}
-function toMenu(){leaveOnline();S.mode=null;S.started=false;hideScreens();$('ovMenu').hidden=false;setUrl(location.pathname+location.search)}
+function toMenu(){DEMO=null;leaveOnline();S.mode=null;S.started=false;hideScreens();$('ovMenu').hidden=false;setUrl(location.pathname+location.search)}
 const inGame=()=>!!S.mode&&!REPLAY&&$('ovMenu').hidden&&$('ovOnline').hidden&&$('ovLobby').hidden&&$('ovEnd').hidden&&$('ovMap').hidden;
 function openPause(){if(!inGame()||S.won)return;$('bMapP').hidden=S.mode==='guest';keys.clear();paused=true;$('pNote').hidden=S.mode==='local';$('ovPause').hidden=false;$('bResume').focus()}
 function closePause(){paused=false;$('ovPause').hidden=true}
@@ -1398,7 +1437,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 const fmt=f=>{const s=f/60,m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+(s%60).toFixed(1).padStart(4,'0')};
 const gemsOf=t=>GEMS.filter(g=>g.type===t&&S.gems.has(g.id)).length;
 function showEnd(){
-  recordWin();
+  if(!DEMO)recordWin(); // прохождение бота в прогресс игрока не идёт
   $('ovEnd').hidden=false;
   closePause();$('ovHelp').hidden=true;$('toast').classList.remove('on');
   const gm=gemsOf('magma'),gi=gemsOf('ice'),all=gm+gi===GEM_TOTAL.magma+GEM_TOTAL.ice;
@@ -1406,7 +1445,7 @@ function showEnd(){
   const parts=[];if(all)parts.push('Все самоцветы собраны');if(S.respawn)parts.push(S.deaths?`Гибелей: ${S.deaths}`:'Без единой гибели');$('eText').textContent=parts.join('. ');$('eText').hidden=!parts.length;
   const next=LV+1<LEVELS.length,ctl=S.mode!=='guest';
   $('bNext').hidden=!(next&&ctl);$('bMapE').hidden=!ctl;$('bAgain').classList.toggle('pri',!(next&&ctl));
-  if(!ctl)parts.push('Следующий уровень выбирает хост');$('eText').textContent=parts.join('. ');$('eText').hidden=!parts.length;
+  if(!ctl)parts.push('Следующий уровень выбирает хост');if(DEMO)parts.push('Проходил бот');$('eText').textContent=parts.join('. ');$('eText').hidden=!parts.length;
   ($('bNext').hidden?$('bAgain'):$('bNext')).focus();
 }
 const rnd=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)s+=a[x%a.length];return s};
@@ -1427,14 +1466,14 @@ const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
   const svg=$('mapSvg'),ro=S.mode==='guest';svg.textContent='';
-  $('mapNote').textContent=ro?'Уровень выбирает хост. Прогресс общий, как у хоста':'Выберите уровень. Следующий откроется после прохождения этого';
+  $('mapNote').textContent=ro?'Уровень выбирает хост. Прогресс общий, как у хоста':demoPick?'Выберите уровень: герои пройдут его сами':'Выберите уровень. Следующий откроется после прохождения этого';
   const total=LEVELS.length+SOON;
   for(let i=1;i<total&&i<NODES.length;i++){
     const [x0,y0]=NODES[i-1],[x1,y1]=NODES[i],mx=(x0+x1)/2,bend=x0===x1?x0+90:null;
     svg.append(svgEl('path',{class:'path'+(progD()[i-1]?' lit':''),d:bend?`M${x0} ${y0} C${bend} ${y0} ${bend} ${y1} ${x1} ${y1}`:`M${x0} ${y0} C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`}));
   }
   for(let i=0;i<Math.min(total,NODES.length);i++){
-    const [x,y]=NODES[i],d=progD()[i],open=isOpen(i),real=i<LEVELS.length;
+    const [x,y]=NODES[i],d=progD()[i],real=i<LEVELS.length,open=demoPick?real:isOpen(i);
     const g=svgEl('g',{class:'node '+(d?'done':open?'open':'lock')+(ro?' ro':''),transform:`translate(${x} ${y})`});
     if(open){g.setAttribute('role','button');g.setAttribute('tabindex',ro?'-1':'0');g.setAttribute('aria-label','Уровень '+(i+1)+': '+LEVELS[i].name+(d?', пройден':''));}
     g.append(svgEl('polygon',{class:'stone',points:'-26,-44 26,-44 44,-26 44,26 26,44 -26,44 -44,26 -44,-26'}));
@@ -1445,22 +1484,34 @@ function renderMap(){
     }
     g.append(svgEl('text',{class:'nm',y:66},real?LEVELS[i].name:'Скоро'));
     if(d){g.append(svgEl('text',{class:'gm',x:-34,y:-56,'text-anchor':'middle'},'◆ '+d.gm+'/'+levelGems(i,'magma')));g.append(svgEl('text',{class:'gi',x:34,y:-56,'text-anchor':'middle'},'◆ '+d.gi+'/'+levelGems(i,'ice')))}
-    if(open&&!ro){const go=()=>pickLevel(i);g.onclick=go;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}}
+    if(open&&!ro){const go=()=>demoPick?showDemo(i):pickLevel(i);g.onclick=go;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}}
     svg.append(g);
   }
 }
 const levelGems=(i,t)=>LEVELS[i].map.join('').split(t==='magma'?'r':'b').length-1;
 function openMap(){
+  DEMO=null;demoPick=false;$('bDemo').setAttribute('aria-pressed','false');$('bDemo').hidden=S.mode!=='local';
   hideScreens();keys.clear();renderMap();$('ovMap').hidden=false;
   const f=document.querySelector('#mapSvg .node.open:not(.ro)');if(f)f.focus({preventScroll:true});
 }
 function closeMap(){$('ovMap').hidden=true}
 function pickLevel(i){
   if(!isOpen(i)||S.mode==='guest')return;
+  DEMO=null;
   log('Выбран уровень',i+1,LEVELS[i].name);
   loadLevel(i);
   if(S.mode==='host'){S.ep++;resetLevel();S.started=true;closeMap();sendSnapshot()}
   else{S.ep=0;resetLevel();S.started=true;closeMap();startToast()}
+}
+let demoPick=false; // на карте нажата «Показать прохождение»
+$('bDemo').onclick=()=>{demoPick=!demoPick;$('bDemo').setAttribute('aria-pressed',demoPick);renderMap()};
+async function showDemo(i){
+  if(S.mode!=='local'||!LEVELS[i])return false;
+  try{await loadRoutes()}catch(e){log(e.message);toast('Не удалось загрузить прохождение');return false}
+  if(S.mode!=='local')return false;
+  log('Показ прохождения: уровень',i+1,LEVELS[i].name);
+  DEMO=null;loadLevel(i);S.ep=0;resetLevel();demoReset();keys.clear();S.started=true;closeMap();
+  toast('Играет бот. Выйти: пауза, «К карте уровней»');return true;
 }
 function toMap(){ // с экрана победы или паузы
   if(S.mode==='guest')return;
@@ -1468,7 +1519,7 @@ function toMap(){ // с экрана победы или паузы
   if(S.mode==='host'){S.ep++;resetLevel();S.started=false;openMap();sendSnapshot()}
   else{resetLevel();S.started=false;openMap()}
 }
-$('bNext').onclick=()=>pickLevel(LV+1);$('bMapE').onclick=toMap;$('bMapP').onclick=toMap;$('bMapBack').onclick=toMenu;
+$('bNext').onclick=()=>DEMO?showDemo(LV+1):pickLevel(LV+1);$('bMapE').onclick=toMap;$('bMapP').onclick=toMap;$('bMapBack').onclick=toMenu;
 function setPick(h){PICK=h;try{localStorage.setItem('mi-pick',h)}catch{}
   document.querySelectorAll('.ph').forEach(b=>{const on=b.dataset.h===h;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);b.tabIndex=on?0:-1})}
 document.querySelectorAll('.ph').forEach(b=>b.onclick=()=>setPick(b.dataset.h));setPick(PICK);
@@ -2193,7 +2244,7 @@ function frame(now){
   if(now-porAt>=30&&(!$('ovMenu').hidden||!$('ovOnline').hidden)){porAt=now;drawPortraits(now)}
 }
 requestAnimationFrame(frame);
-window.__g={S,PROG,tileAt,solidCh,KILLS,EXITS,pickLevel,openMap,loadLevel,toMap,get LV(){return LV},remote,keys,NS,REC,DiagPC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
+window.__g={showDemo,get DEMO(){return DEMO},S,PROG,tileAt,solidCh,KILLS,EXITS,pickLevel,openMap,loadLevel,toMap,get LV(){return LV},remote,keys,NS,REC,DiagPC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
 }
 </script>
 </body>
