@@ -1,6 +1,8 @@
 # Progress — 2026-12-26, build 2026-12-26.8
 
 ## Done
+- 10 levels on the map (levels 3–10 added 2026-12-26), all built from existing mechanics. Each of 3–10 was passed by a scripted waypoint bot (7–24 s of game time); none has been played by a human, so real play time is unknown. Re-check with the autoplay test once it lands in dev.
+- Gotchas for level design: walls are drawn over platforms, so a lift resting inside solid floor is invisible; a door with positive `dy` sinks into the tier below and blocks it.
 - Heroes are animated sprites (`sprites/heroes.png`, recoloured Kenney aliens, CC0): idle, 6-frame walk, jump; glow is baked in (no shadowBlur).
 - Level map screen (nodes + paths, locks, 4 "скоро" stubs) and level 2 «Верхний ярус» (button+lift, lever+door on the stairs). Levels live in `LEVELS`, `loadLevel(i)`; progress in localStorage `mi-prog`. Online: the host picks the level (snapshot fields `li`, `mp`); the guest sees a read-only map; the guest map shows the host progress (snapshot field `pg`).
 - One level (30×16 tiles): lava/water/acid, two levers, a button, a door and a lift, gems, two exits.
@@ -19,7 +21,7 @@
 ## Open decisions (ask the user)
 - Face-to-face layout: the user approved a sketch with each player's buttons rotated toward them; build .23 kept screen-direction arrows instead without asking. The user has not yet decided which way it should be (open question: with rotated buttons, should ◀ move the hero toward or away from the player who pressed it?).
 - Whether to remove the two-d-pad layout (`duo`) and other single-player layouts once the user has tested them.
-- Planned: more levels (4 stub nodes on the map), each fitting one screen, short but possibly hard. No checkpoints needed.
+- Levels: 10 exist, more each fitting one screen, short but possibly hard. No checkpoints needed.
 - Level 2 was solved only by a bot (about 17 s); not played by a human yet. Old scripts in `tests/` other than `t.py` still click `#bLocal`/host and expect the game to start, they need `__g.pickLevel(0)` after.
 
 ## Next step
