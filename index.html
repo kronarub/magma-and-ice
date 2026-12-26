@@ -470,7 +470,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.11';
+const BUILD='2026-12-26.12';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -1602,8 +1602,8 @@ function drawPortraits(t){
     if(!c.offsetParent)continue;const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),w=Math.round(r.width*d),h=Math.round(r.height*d);
     if(c.width!==w||c.height!==h){c.width=w;c.height=h}
     ctx=c.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
-    const k=Math.min(w/(HW+40),h/(HH+40));ctx.setTransform(k,0,0,k,(w-HW*k)/2,(h-HH*k)/2); // поля под свечение, иначе оно обрезается краем холста
-    drawHero(c.dataset.h,0,0,c.dataset.h==='magma'?1:-1,0,0,true,t);
+    const k=Math.min(w/48,h/48);ctx.setTransform(k,0,0,k,w/2,h/2+22*k);
+    const girl=c.dataset.h==='ice';stampHero(girl,'idle',(Math.floor(t/150)+(girl?2:0))%4);
   }
   ctx=save;
 }
@@ -1762,17 +1762,108 @@ function drawExit(type,t,lit){
   else{for(let i=0;i<3;i++){const a=i*Math.PI/3;ctx.beginPath();ctx.moveTo(cx-Math.cos(a)*8,cy-Math.sin(a)*8);ctx.lineTo(cx+Math.cos(a)*8,cy+Math.sin(a)*8);ctx.stroke()}}
   ctx.restore();
 }
-// Спрайты героев (sprites/heroes.png, Kenney CC0): строка на героя, кадры: стойка, 6 шагов, прыжок. Свечение уже в картинке — без shadowBlur
-const SPR=new Image();SPR.src='sprites/heroes.png';
-const SFW=88,SFH=112,SK=34/92,WALKSEEN={};
+// ---- Герои: векторный рисунок в стиле, утверждённом пользователем (стоит/бежит/прыжок/падение), своя графика.
+// Каждый кадр рисуется один раз в отдельный холст (на слабых устройствах это просто drawImage).
+const paintHero=(()=>{
+const INK='#0c0504';let c;
+const path=(p)=>{c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=6)c.bezierCurveTo(p[i],p[i+1],p[i+2],p[i+3],p[i+4],p[i+5]);c.closePath()};
+const ell=(x,y,rx,ry,f,a=0)=>{c.beginPath();c.ellipse(x,y,rx,ry,a,0,7);c.fillStyle=f;c.fill()};
+const outlined=(fill,w=4.5)=>{c.lineJoin='round';c.lineWidth=w*2;c.strokeStyle=INK;c.stroke();c.fillStyle=fill;c.fill()};
+const limb=(pts,w,col)=>{c.lineCap='round';c.lineJoin='round';for(const [lw,s] of [[w+6,INK],[w,col]]){c.lineWidth=lw;c.strokeStyle=s;c.beginPath();c.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.stroke()}};
+function body(girl,pose,f){
+  const col=girl?'#1583dd':'#d01b06',back=girl?'#0f66b4':'#9c1204';
+  // прямые конечности: без локтей, коленей и ступней
+  let legB,legF,armB,armF;
+  if(pose==='idle'){const b=[0,.6,1,.6][f];legB=[-5,-22,-8,-2];legF=[5,-22,8,-2];armB=[-8,-36,-19,-21+b];armF=[8,-36,19,-21+b]}
+  if(pose==='run'){const A=[[-2,-22,-17,-7],[-1,-22,-8,-9],[2,-22,16,-3],[1,-22,3,-2]];
+    const B=[[2,-22,16,-3],[1,-22,3,-2],[-2,-22,-17,-7],[-1,-22,-8,-9]];
+    legB=A[f];legF=B[f];const k=[1,.2,-1,-.2][f];armB=[0,-35,14*k,-25];armF=[0,-35,-14*k,-25]}
+  if(pose==='jump'){legB=[-5,-22,-13,-6];legF=[5,-22,13,-8];armB=[-8,-36,-22,-49];armF=[8,-36,22,-49]}
+  if(pose==='fall'){legB=[-5,-22,-13,-4];legF=[5,-22,13,-5];armB=[-8,-36,-26,-40+f*3];armF=[8,-36,26,-40+f*3]}
+  const torso=()=>{path(girl?[-6,-42,-9,-33,-14,-25,-14,-19,-5,-15,6,-15,14,-19,14,-25,9,-33,6,-42,2,-44,-2,-44,-6,-42]:[-7,-42,-10,-33,-12,-26,-10,-20,-5,-17,5,-17,10,-20,12,-26,10,-33,7,-42,2,-44,-2,-44,-7,-42]);outlined(col,3)};
+  if(pose==='run'){limb(armB,6,back);limb(legB,8,back);limb(legF,8,col);torso();limb(armF,6,girl?'#4db4f4':'#f0461c')}
+  else{limb(armB,6,col);limb(armF,6,col);limb(legB,8,col);limb(legF,8,col);torso()}
+}
+const eye=(x,y,rx,ry,white,look,girl)=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);outlined(white,2);ell(x+look,y+1,rx*.3,ry*.32,INK);
+  if(girl){c.strokeStyle=INK;c.lineWidth=2.6;c.lineCap='round';c.beginPath();c.moveTo(x+rx*.5,y-ry*.85);c.lineTo(x+rx+4,y-ry-3);c.moveTo(x+rx*.9,y-ry*.35);c.lineTo(x+rx+5,y-ry*.7);c.stroke()}};
+const smile=(x,y,w)=>{c.strokeStyle=INK;c.lineWidth=2.8;c.lineCap='round';c.beginPath();c.moveTo(x-w,y-1);c.quadraticCurveTo(x+1,y+6,x+w,y-3);c.stroke()};
+function fireHead(pose,f){
+  const j=[[0,0],[3,-3],[-2,-6],[2,2]][f%4],[a,b]=j;
+  const grad=()=>{const g=c.createRadialGradient(4,8,4,0,4,46);g.addColorStop(0,'#ff0f00');g.addColorStop(.62,'#ff2600');g.addColorStop(1,'#ff7a00');return g};
+  let p,patch;
+  if(pose==='run'){const q=f%2?5:-4,r=f>1?4:-3;
+    p=[2,-27, 22,-28,37,-13,37,4, 37,21,22,31,2,30, -12,30,-26,31,-38,27, -48,24,-56,28,-60,34+r, -58,24,-52,18,-42,15, -36,13,-30,13,-27,11,
+       -40,8,-52,14,-66,12, -74,11,-82,7+q,-86,1+q, -72,4,-64,0,-52,-3, -44,-5,-36,-3,-30,-7, -38,-14,-50,-12,-58,-18, -66,-24,-70,-31,-80,-31+r, -68,-39,-54,-34,-44,-28, -30,-21,-18,-28,2,-27];
+    patch=[[4,-22, -10,-22,-20,-16,-34,-20, -44,-24,-54,-32,-68,-31+r, -54,-24,-48,-14,-30,-11, -14,-10,-4,-16,4,-22],[-4,4, -20,-4,-36,8,-56,2, -68,0,-76,2,-82,3+q, -68,10,-52,6,-38,9, -22,12,-12,12,-4,4],[8,22, -8,17,-22,24,-36,20, -46,19,-54,24,-58,31+r, -46,27,-30,30,-12,28, 0,27,6,25,8,22]]}
+  else{const t=pose==='fall'?1.22:1;
+    p=[-31,-4, -36,20,-20,33,0,33, 21,33,36,19,32,-5, 31,-18,26,-28,31+a,(-43+b)*t, 20,-36,16,-27,12,-22, 14,-38*t,10,-50*t,-1+b,(-61+a)*t, 2,-45*t,-8,-37,-9,-22, -13,-30,-22,-34,-23-a,(-50-b)*t, -34,-36,-26,-22,-31,-4];
+    patch=[[20,-10, 24,-18,20,-24,24+a*.6,(-33+b)*t, 15,-26,11,-18,9,-12, 13,-9,17,-8,20,-10],[0,-14, 8,-24,3,-36*t,0+b*.6,(-49+a)*t, -2,-34,-12,-28,-10,-17, -7,-13,-3,-12,0,-14],[-20,-7, -14,-18,-19,-28,-21-a*.6,(-39-b)*t, -27,-30,-27,-18,-27,-9, -25,-6,-22,-5,-20,-7]]}
+  c.save();if(pose==='jump'){c.scale(1,-1)}
+  path(p);outlined(grad());for(const q of patch){path(q);c.fillStyle='rgba(255,110,0,.9)';c.fill()}
+  const spark=(x,y,r,a)=>{c.save();c.translate(x,y);c.rotate(a);path([0,-r*2, r*.8,-r*.8,r,0,r*.7,r*.7, r*.2,r*1.3,-r*.8,r,-r*.8,0, -r*.8,-r*.6,-r*.2,-r,0,-r*2]);outlined('#ff3000',2.4);c.restore()};
+  if(pose==='run'){if(f===1)spark(-88,-16,4,-1.4);if(f===3){spark(-92,14,4.5,-1.7);spark(-74,-42,3,-1.1)}}
+  if(pose!=='run'&&f%4===3)spark(-30,-50,3.5,-.5);
+  if(pose!=='run'&&f%4===2){path([14+a,-55, 10,-60,13,-66,19+b,-68, 17,-63,21,-60,18,-55, 17,-53,15,-53,14+a,-55]);outlined('#ff5a00',2.5)}
+  c.restore();
+  if(pose==='run'){eye(20,-1,8,10,'#ffd91f',2.4);smile(21,17,8)}
+  else{const y=pose==='jump'?-4:pose==='fall'?11:4;eye(-9,y,8,10,'#ffd91f',1.6);eye(13,y,7.5,9.5,'#ffd91f',1.6);smile(3,y+16,10)}
+}
+function waterHead(pose,f){
+  const w=Math.sin(f*Math.PI/2)*5,w2=Math.cos(f*Math.PI/2)*4;
+  const BASE='#22aefa',DARK='#0f86dc',BAND='rgba(190,240,255,.6)';
+  const bands=(p,col)=>{c.save();path(p);c.clip();c.strokeStyle=BAND;c.lineWidth=6;c.lineCap='round';for(const [x,y] of col){c.beginPath();c.moveTo(x-9,y+3);c.bezierCurveTo(x-4,y-6,x+2,y+7,x+9,y-2);c.stroke()}c.restore()};
+  // хвост: один, гладкий, с мягко скруглённым кончиком
+  let tail,tb;
+  if(pose==='run'){tail=[-10,-26, -30,-32,-40,-14+w,-56,-19+w2, -64,-22+w2,-78,-20+w,-76,-12+w, -74,-7+w,-64,-10+w2,-58,-6+w2, -46,6-w,-34,10,-22,6, -12,0,-8,-14,-10,-26];tb=[[-52,-10+w],[-32,-12],[-66,-15+w]]}
+  if(pose==='idle'){tail=[-9,-26, -16,-38,-4+w,-44,-6+w,-56, -7+w,-64,4+w2,-72,9+w2,-67, 12+w2,-63,6+w,-58,9+w,-52, 20,-42,16,-32,10,-26, 4,-22,-4,-22,-9,-26];tb=[[2,-34],[3+w,-52]]}
+  if(pose==='fall'){tail=[-9,-26, -18,-42,-2+w,-50,-8+w,-66, -10+w,-76,0+w2,-90,7+w2,-85, 11+w2,-81,4+w,-72,9+w,-62, 22,-48,18,-34,10,-26, 4,-22,-4,-22,-9,-26];tb=[[2,-36],[2+w,-58],[2+w2,-78]]}
+  if(pose==='jump'){tail=[-20,-10, -42,0,-30+w,20,-38+w,38, -42+w,48,-34+w2,58,-28+w2,52, -24+w2,47,-30+w,42,-24+w,34, -12,20,-16,8,-4,4, -6,-6,-12,-12,-20,-10];tb=[[-26,8],[-30+w,28],[-32+w2,46]]}
+  path(tail);outlined(DARK);bands(tail,tb);
+  const head=pose==='run'?[2,-27, 22,-28,35,-13,35,3, 35,20,20,31,2,31, -18,31,-30,18,-30,1, -30,-15,-17,-27,2,-27]:[0,-28, 19,-28,32,-14,32,3, 32,21,18,32,0,32, -18,32,-32,21,-32,3, -32,-14,-19,-28,0,-28];
+  path(head);outlined(BASE);bands(head,[[-20,14],[-12,26],[22,20],[8,29]]);
+  // чёлка набок
+  const fr=pose==='run'?[-30,2, -34,-24,-12,-33,6,-31, 24,-31,36,-18,35,-4, 28,-10,22,-9,18,-13, 14,-5,4,-1,-6,-2, -4,-6,-3,-9,-3,-11, -10,-2,-20,4,-30,2]:[-32,2, -36,-24,-18,-34,0,-33, 22,-34,36,-18,32,2, 28,-8,22,-10,18,-13, 12,-4,0,0,-10,-2, -7,-6,-6,-9,-6,-12, -13,-4,-23,4,-32,2];
+  path(fr);outlined(DARK,3.4);bands(fr,[[-14,-20],[16,-22]]);
+  // заколка-снежинка
+  const hx=pose==='run'?-9:0,hy=pose==='run'?-25:-28;c.lineCap='round';
+  for(const [lw,col] of [[7,INK],[3,'#fff']]){c.lineWidth=lw;c.strokeStyle=col;for(let i=0;i<3;i++){const a=i*Math.PI/3+.2;c.beginPath();c.moveTo(hx-Math.cos(a)*7.5,hy-Math.sin(a)*7.5);c.lineTo(hx+Math.cos(a)*7.5,hy+Math.sin(a)*7.5);c.stroke()}}
+  if(pose==='run'){eye(20,3,8,10,'#aef8ff',2.4,true);smile(20,20,7)}
+  else{const y=pose==='jump'?5:pose==='fall'?9:7;eye(-9,y,8,9.5,'#aef8ff',1.6);eye(13,y,7.5,9,'#aef8ff',1.6,true);
+    c.strokeStyle=INK;c.lineWidth=2.6;c.beginPath();c.moveTo(-15,y-8);c.lineTo(-20,y-12);c.stroke();smile(2,y+16,9)}
+}
+function kid(girl,pose,f){
+  const bob=pose==='run'?(f%2?-3:0):pose==='idle'?[0,.6,1,.6][f%4]:0;
+  body(girl,pose,f%4);
+  c.save();c.translate(pose==='run'?5:0,-74+bob);if(pose==='run')c.rotate(.04);(girl?waterHead:fireHead)(pose,f);c.restore();
+}
+return(x,girl,pose,f)=>{c=x;kid(girl,pose,f)};
+})();
+// ступни героя в (0,0); HK — игровых пикселей на единицу рисунка, BOX — рамка кадра в единицах
+const HK=.28,BOX={x:-105,y:-168,w:180,h:180},heroCache=new Map(),SEEN={};
+function heroFrame(girl,pose,f,res){
+  res=Math.max(.1,Math.round(res*50)/50);
+  const key=(girl?1:0)+pose+f+'@'+res;let a=heroCache.get(key);
+  if(!a){if(heroCache.size>96)heroCache.clear();
+    a=document.createElement('canvas');a.width=Math.ceil(BOX.w*res);a.height=Math.ceil(BOX.h*res);
+    const x=a.getContext('2d');x.setTransform(res,0,0,res,-BOX.x*res,-BOX.y*res);paintHero(x,girl,pose,f);heroCache.set(key,a)}
+  return a;
+}
+function stampHero(girl,pose,f){ // в текущих координатах: ступни в (0,0)
+  const m=ctx.getTransform(),a=heroFrame(girl,pose,f,Math.hypot(m.a,m.b)*HK);
+  ctx.drawImage(a,BOX.x*HK,BOX.y*HK,BOX.w*HK,BOX.h*HK);
+}
 function drawHero(type,x,y,face,sq,walk,onG,t){
-  const m=type==='magma',w=WALKSEEN[type]||(WALKSEEN[type]={v:walk,t:-1e9});
+  const girl=type==='ice',w=SEEN[type]||(SEEN[type]={v:walk,t:-1e9,y,air:'jump'});
   if(w.v!==walk){w.v=walk;w.t=t}
-  const moving=t-w.t<100,fr=!onG?7:moving?1+(Math.floor(walk*.7)%6):0;
-  const breathe=fr===0?Math.sin(t*.004+(m?0:2))*.02:0;
-  ctx.save();ctx.translate(x+HW/2,y+HH);ctx.scale((face<0?-1:1)*(1+sq*.22-breathe*.5),1-sq*.22+breathe);
-  if(SPR.complete&&SPR.naturalWidth)ctx.drawImage(SPR,fr*SFW,m?0:SFH,SFW,SFH,-SFW*SK/2,-(SFH-7)*SK,SFW*SK,SFH*SK);
-  else{rr(-HW/2,-HH,HW,HH,6);ctx.fillStyle=m?'#f9591e':'#8ce0ff';ctx.fill()} // картинка ещё грузится
+  if(y<w.y-.3)w.air='jump';else if(y>w.y+.3)w.air='fall';w.y=y;
+  let pose,f;
+  if(!onG){pose=w.air;f=Math.floor(t/110)%2}
+  else if(t-w.t<100){pose='run';f=Math.floor(walk*.35)%4}
+  else{pose='idle';f=(Math.floor(t/150)+(girl?2:0))%4}
+  ctx.save();ctx.translate(x+HW/2,y+HH);ctx.scale(1+sq*.18,1-sq*.18);
+  const m=ctx.getTransform(),res=Math.hypot(m.a,m.b)/(1+sq*.18)*HK;
+  if(face<0)ctx.scale(-1,1);
+  ctx.drawImage(heroFrame(girl,pose,f,res),BOX.x*HK,BOX.y*HK,BOX.w*HK,BOX.h*HK);
   ctx.restore();
 }
 // если напарник стоит на платформе, рисуем его на НАШЕЙ платформе: иначе из-за задержки он «отстаёт» от лифта
@@ -1835,7 +1926,7 @@ function draw(t){
     const g=REPLAY.ghost;if(g){ctx.save();ctx.strokeStyle='rgba(255,255,255,.75)';ctx.setLineDash([3,3]);ctx.strokeRect(g.x+.5,g.y+.5,HW-1,HH-1);ctx.restore()}
   }else if(S.mode){
     for(const ty of localTypes()){const h=S.heroes[ty];if(h.alive)drawHero(ty,h.x,h.y,h.face,h.sq,h.walk,h.onGround,t)}
-    if(swapOn()){const h=S.heroes[touchHero];if(h.alive){const x=h.x+HW/2,y=h.y-7+Math.sin(t*.006)*2;ctx.fillStyle=touchHero==='magma'?'#ff6a1f':'#79d8ff';ctx.beginPath();ctx.moveTo(x-6,y-7);ctx.lineTo(x+6,y-7);ctx.lineTo(x,y);ctx.closePath();ctx.fill()}}
+    if(swapOn()){const h=S.heroes[touchHero];if(h.alive){const x=h.x+HW/2,y=h.y-18+Math.sin(t*.006)*2;ctx.fillStyle=touchHero==='magma'?'#ff6a1f':'#79d8ff';ctx.beginPath();ctx.moveTo(x-6,y-7);ctx.lineTo(x+6,y-7);ctx.lineTo(x,y);ctx.closePath();ctx.fill()}}
     if(rv&&rtype&&S.dead!==rtype&&remote.last&&remote.last.a){
       if(rv.g&&Math.abs(rv.x-remoteRender.lastX)>.2)remoteRender.walk+=Math.abs(rv.x-remoteRender.lastX)*.12;remoteRender.lastX=rv.x;
       ctx.globalAlpha=remote.hidden?.5:1;drawHero(rtype,rv.x,rv.y,rv.f,0,remoteRender.walk,rv.g,t);ctx.globalAlpha=1;
