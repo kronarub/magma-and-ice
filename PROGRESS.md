@@ -1,4 +1,4 @@
-# Progress — 2026-12-26, build 2026-12-26.10
+# Progress — 2026-12-26, build 2026-12-26.11
 
 ## Done
 - 10 levels on the map (levels 3–10 added 2026-12-26), all built from existing mechanics. Each of 3–10 was passed by a scripted waypoint bot (7–24 s of game time); none has been played by a human, so real play time is unknown. Re-check with the autoplay test once it lands in dev.

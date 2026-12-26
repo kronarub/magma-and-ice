@@ -470,7 +470,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.10';
+const BUILD='2026-12-26.11';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -1659,9 +1659,6 @@ const [bgC,bg]=mk(W,H);
   bg.fillStyle='#1d1a12';bg.fillRect(0,0,W,H);
   for(let y=0;y<H;y+=16)for(let x=-((y/16)%2)*16;x<W;x+=32){const v=hash(x,y,7);bg.fillStyle=`rgba(${60+v*20|0},${52+v*16|0},${36+v*10|0},.35)`;bg.fillRect(x+1,y+1,30,14)}
   const g=bg.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,W*.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.55)');bg.fillStyle=g;bg.fillRect(0,0,W,H);
-  // руны на фоне
-  bg.strokeStyle='rgba(242,201,76,.07)';bg.lineWidth=2;
-  for(const [x,y] of [[300,90],[640,250],[160,400],[820,410]]){bg.beginPath();bg.arc(x,y,26,0,7);bg.moveTo(x-18,y);bg.lineTo(x+18,y);bg.moveTo(x,y-18);bg.lineTo(x,y+18);bg.stroke()}
 }
 // стены (рисуются поверх платформ — двери уезжают «в камень»)
 const [wallC,wl]=mk(W,H);
