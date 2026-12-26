@@ -464,7 +464,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.28';
+const BUILD='2026-12-26.1';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -556,6 +556,31 @@ const LEVELS=[
  plats:[
   {id:'gate1',x:14*T,y:11*T,w:T,h:4*T,dy:4*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'gate2',x:21*T,y:4*T,w:T,h:6*T,dy:-5*T,sp:2.5,trig:['l2'],col:GOLD,kind:'door'},
+ ]},
+{name:'Два лифта',map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#........r...b...............#",
+"#.MI.........................#",
+"#########LL##WW#########...###",
+"#............................#",
+"#............................#",
+"#............................#",
+"#...........r.........r......#",
+"###...######LL####AA####...###",
+"#............................#",
+"#............................#",
+"#............................#",
+"#12...........b.....b........#",
+"##############WW##############",
+],
+ levers:[{id:'l1',c:15,r:9,dir:1,col:'#8fe388'}],
+ buttons:[{id:'b1',c:8,r:14,col:GOLD},{id:'b2',c:8,r:9,col:GOLD},{id:'b3',c:22,r:9,col:PURPLE},{id:'b4',c:20,r:4,col:PURPLE}],
+ plats:[
+  {id:'lift1',x:3*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b1','b2'],col:GOLD,kind:'lift'},
+  {id:'lift2',x:24*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b3','b4'],col:PURPLE,kind:'lift'},
+  {id:'gate',x:17*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:2.5,trig:['l1'],col:'#8fe388',kind:'door'},
  ]},
 ];
 const SOON=10-LEVELS.length; // заглушки «скоро» на карте
