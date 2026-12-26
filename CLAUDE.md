@@ -11,6 +11,7 @@ Browser co-op puzzle platformer (two heroes: Уголёк/magma, Льдинка/
 ## Network model (don't break these)
 - Each player is authoritative for their own hero; positions go over the unreliable channel `mi-pos` (last 3 positions per packet), events/snapshots over Trystero's reliable channel.
 - The host is authoritative for the world (levers, button, platforms, gems, death, win) and sends snapshots at 10 Hz and on change.
+- Pushable blocks are the exception: every side simulates them, the pusher sends their position in `mi-pos` packets, the host wins conflicts and corrects resting blocks by snapshot (`bx`).
 - `S.ep` = level attempt number; stale messages from another epoch are dropped.
 - Remote hero is drawn by sender timestamps with adaptive interpolation delay; ping 200 ms is treated as normal.
 - Respawn rule (`S.respawn`) is decided by the host and sent in snapshots (`rs`).

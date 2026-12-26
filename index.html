@@ -1836,10 +1836,10 @@ function buildStatic(){
       for(const xx of [bx,bx+32]){const cx=Math.max(x,xx+1),cw=Math.min(x+T,xx+31)-cx;if(cw<=0)continue;const v=hash(c*2+(i&1),r*2+(i>>1),3);wl.fillStyle=`rgb(${78+v*26|0},${70+v*22|0},${48+v*14|0})`;wl.fillRect(cx,by+1,cw,14)}}
     if(d){ // светлая кромка по наклону
       wl.strokeStyle='#a39467';wl.lineWidth=7;wl.beginPath();wl.moveTo(x-2,d<0?y+T+2:y-2);wl.lineTo(x+T+2,d<0?y-2:y+T+2);wl.stroke();wl.restore();continue}
-    if(!solidCh(tileAt(c,r-1))){wl.fillStyle='#a39467';wl.fillRect(x,y,T,3);wl.fillStyle='rgba(0,0,0,.25)';wl.fillRect(x,y+3,T,2)}
+    if(!solidCh(tileAt(c,r-1))&&!SLOPE[tileAt(c,r-1)]){wl.fillStyle='#a39467';wl.fillRect(x,y,T,3);wl.fillStyle='rgba(0,0,0,.25)';wl.fillRect(x,y+3,T,2)}
     if(!solidCh(tileAt(c,r+1))){wl.fillStyle='rgba(0,0,0,.35)';wl.fillRect(x,y+T-3,T,3)}
-    if(!solidCh(tileAt(c-1,r))){wl.fillStyle='rgba(255,240,200,.08)';wl.fillRect(x,y,2,T)}
-    if(!solidCh(tileAt(c+1,r))){wl.fillStyle='rgba(0,0,0,.25)';wl.fillRect(x+T-2,y,2,T)}
+    if(!solidCh(tileAt(c-1,r))&&!SLOPE[tileAt(c-1,r)]){wl.fillStyle='rgba(255,240,200,.08)';wl.fillRect(x,y,2,T)}
+    if(!solidCh(tileAt(c+1,r))&&!SLOPE[tileAt(c+1,r)]){wl.fillStyle='rgba(0,0,0,.25)';wl.fillRect(x+T-2,y,2,T)}
     if(KILLS[ch]){wl.fillStyle='#1b1710';wl.fillRect(x,y,T,15);liquids.push({c,r:r,ch}) } // чаша бассейна
   }
 }
