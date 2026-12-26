@@ -409,9 +409,9 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
     <p class="note" id="turnStatus" style="margin-top:8px"></p>
     <h3>Графика</h3>
     <div class="ctls" role="radiogroup" aria-label="Графика">
-      <label><input type="radio" name="gfx" value="auto"><span><b>Авто</b> если игра тормозит, свечение и чёткость снижаются сами</span></label>
+      <label><input type="radio" name="gfx" value="auto"><span><b>Авто</b> если игра тормозит, сначала снижается чёткость, потом убирается свечение</span></label>
       <label><input type="radio" name="gfx" value="high"><span><b>Красиво</b> всегда свечение и полное разрешение</span></label>
-      <label><input type="radio" name="gfx" value="low"><span><b>Для слабых устройств</b> без свечения, разрешение ниже, меньше частиц</span></label>
+      <label><input type="radio" name="gfx" value="low"><span><b>Для слабых устройств</b> без свечения, картинка менее чёткая, меньше частиц</span></label>
     </div>
     <h3>Если герой погиб</h3>
     <div class="ctls" role="radiogroup" aria-label="Если герой погиб">
@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.13';
+const BUILD='2026-12-26.14';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -1007,7 +1007,7 @@ function tick(){
 // Транспорт: Trystero (WebRTC, сигнализация через публичные Nostr-релеи)
 // или BroadcastChannel для теста в двух вкладках (?net=bc). ?lag=120 — искусственная задержка.
 const qs=new URLSearchParams(location.search);
-// Качество графики: 2 — полное (свечение), 1 — без свечения (shadowBlur самая дорогая операция canvas), 0 — ещё и разрешение 1×, меньше частиц.
+// Качество графики: 2 — полное разрешение (до 2×), 1 — до 1.25×, 0 — 1×, без свечения, меньше частиц.
 // «Авто» понижает уровень, если игра идёт медленнее ~45 кадров/с; выбор игрока хранится в mi-gfx (auto|high|low), ?gfx=0|1|2 — для проверок.
 let GFX='auto';try{const v=localStorage.getItem('mi-gfx');if(v==='high'||v==='low')GFX=v}catch{}
 const weakDevice=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=2;
@@ -1695,12 +1695,25 @@ function sfx(k){
 }
 
 // ================== Графика ==================
-const cv=$('c');let ctx=cv.getContext('2d');
+const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 let DPR=1;
-function resize(){DPR=Q>0?Math.min(2,window.devicePixelRatio||1):1;cv.width=W*DPR;cv.height=H*DPR}
+function resize(){DPR=Math.min([1,1.25,2][Q],window.devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR}
 resize();addEventListener('resize',resize);
 function setQ(q,why){if(q===Q)return;Q=q;resize();log('Графика: уровень',q,why||'')}
-const sh=(c,b)=>{if(Q>1){ctx.shadowColor=c;ctx.shadowBlur=b}}; // свечение только на полном качестве
+// Свечение: shadowBlur считается один раз в отдельный холст (только тень, сама фигура уведена за край), дальше это обычная картинка.
+// path(c) рисует фигуру (fill или stroke) в координатах 0..w, 0..h; x,y — куда поставить на поле.
+const glows=new Map();
+function glow(key,col,blur,x,y,w,h,path){
+  if(!Q)return;
+  const k=key+col+blur+'@'+DPR;let a=glows.get(k);
+  if(!a){if(glows.size>200)glows.clear();
+    a=document.createElement('canvas');a.width=Math.ceil(w*DPR)+blur*2;a.height=Math.ceil(h*DPR)+blur*2;
+    const c=a.getContext('2d'),OFF=a.width+64;
+    c.setTransform(DPR,0,0,DPR,blur-OFF,blur);c.shadowColor=col;c.shadowBlur=blur;c.shadowOffsetX=OFF;c.fillStyle=c.strokeStyle='#000';path(c);glows.set(k,a)}
+  ctx.drawImage(a,x-blur/DPR,y-blur/DPR,a.width/DPR,a.height/DPR);
+}
+const box=(w,h,r)=>c=>{c.beginPath();c.roundRect?c.roundRect(0,0,w,h,r):c.rect(0,0,w,h);c.fill()};
+const dot=r=>c=>{c.beginPath();c.arc(r,r,r,0,7);c.fill()};
 const cacheGrad=(map,key,mk)=>map[key]||(map[key]=mk());
 const hash=(a,b,c=0)=>{let h=(a*374761393+b*668265263+c*2147483647)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295};
 function mk(w,h){const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const x=c.getContext('2d');x.scale(2,2);return[c,x]}
@@ -1741,6 +1754,19 @@ function buildStatic(){
 const LIQ={L:['#ff4d0d','#ffb02e','#ff7a1a'],W:['#1f5fe0','#7fd0ff','#3b8cff'],A:['#2f9e2a','#b8ff5c','#5ad13a']};
 buildStatic();staticReady=true;
 
+// фон и стены сведены в один непрозрачный слой; платформы уезжают «в камень», поэтому поверх них стены дорисовываются кусочками
+let scene=null,sceneKey='';
+function sceneLayer(){
+  const k=wallVer+':'+cv.width;
+  if(k!==sceneKey){sceneKey=k;scene=scene||document.createElement('canvas');scene.width=cv.width;scene.height=cv.height;
+    const c=scene.getContext('2d',{alpha:false});c.drawImage(bgC,0,0,cv.width,cv.height);c.drawImage(wallC,0,0,cv.width,cv.height)}
+  return scene;
+}
+function wallOver(p){
+  const w=fit(wallC,wallVer),x0=Math.max(0,Math.floor((p.x-24)*DPR)),y0=Math.max(0,Math.floor((p.y-24)*DPR)),
+    x1=Math.min(w.width,Math.ceil((p.x+p.w+24)*DPR)),y1=Math.min(w.height,Math.ceil((p.y+p.h+24)*DPR));
+  if(x1>x0&&y1>y0)ctx.drawImage(w,x0,y0,x1-x0,y1-y0,x0/DPR,y0/DPR,(x1-x0)/DPR,(y1-y0)/DPR);
+}
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
 const liqGrad={};
 function drawLiquids(t){
@@ -1748,14 +1774,16 @@ function drawLiquids(t){
   const groups=new Map();
   for(const L of liquids){const k=L.ch+L.r;let a=groups.get(k);if(!a)groups.set(k,a=[]);a.push(L)}
   for(const arr of groups.values()){
-    const L0=arr[0],[deep,top,glow]=LIQ[L0.ch],y=L0.r*T;
+    const L0=arr[0],[deep,top,glow_]=LIQ[L0.ch],y=L0.r*T;
     const g=cacheGrad(liqGrad,L0.ch,()=>{const g=ctx.createLinearGradient(0,0,0,15);g.addColorStop(0,top);g.addColorStop(1,deep);return g});
+    // свечение — одно на сплошной участок: волна в 1–2 пикселя на размытии не видна
+    for(let i=0,j=0;i<arr.length;i=j){for(j=i+1;j<arr.length&&arr[j].c===arr[j-1].c+1;)j++;
+      const w=(j-i)*T;glow('liq'+w,glow_,14,arr[i].c*T,y+2,w,13,box(w,13,0))}
     ctx.save();ctx.translate(0,y);ctx.fillStyle=g;ctx.beginPath();
     for(const L of arr){const x=L.c*T;ctx.moveTo(x,15);
       for(let i=0;i<=8;i++){const xx=x+i*4,w=Math.sin(t*.004+xx*.18+(L.ch==='A'?2:0))*1.6;ctx.lineTo(xx,2+w)}
       ctx.lineTo(x+T,15);ctx.closePath()}
-    sh(glow,14);ctx.fill();ctx.restore();
-    ctx.shadowBlur=0;
+    ctx.fill();ctx.restore();
     for(const L of arr){const q=Math.floor(t/300);
       if(hash(L.c,L.r,q)>.7){ctx.fillStyle='rgba(255,255,255,.45)';ctx.beginPath();ctx.arc(L.c*T+6+hash(L.c,L.r,q+1)*20,y+7,1.5,0,7);ctx.fill()}}
   }
@@ -1763,8 +1791,8 @@ function drawLiquids(t){
 function drawPlat(p,t){
   const x=p.x,y=p.y;
   ctx.save();
-  if(p.moving)sh(p.col,16)
-  rr(x+1,y+1,p.w-2,p.h-2,5);ctx.fillStyle='#302a1d';ctx.fill();ctx.shadowBlur=0;
+  if(p.moving)glow('plat'+p.w+'x'+p.h,p.col,16,x+1,y+1,p.w-2,p.h-2,box(p.w-2,p.h-2,5));
+  rr(x+1,y+1,p.w-2,p.h-2,5);ctx.fillStyle='#302a1d';ctx.fill();
   ctx.lineWidth=2;ctx.strokeStyle=p.col;ctx.stroke();
   ctx.save();rr(x+3,y+3,p.w-6,p.h-6,3);ctx.clip();ctx.strokeStyle=p.col;ctx.globalAlpha=.3;ctx.lineWidth=5;
   for(let i=-p.h;i<p.w+p.h;i+=14){ctx.beginPath();ctx.moveTo(x+i,y+p.h);ctx.lineTo(x+i+p.h,y);ctx.stroke()}
@@ -1778,7 +1806,7 @@ function drawPlat(p,t){
 function drawButton(b){
   const x=b.c*T+5,top=(b.r+1)*T,on=pressed[b.id];
   ctx.fillStyle='#1b170f';ctx.fillRect(x-3,top-4,28,4);
-  ctx.save();if(on)sh(b.col,12)
+  ctx.save();if(on)glow('btn',b.col,12,x,top-5,22,3,box(22,3,2));
   ctx.fillStyle=b.col;rr(x,top-(on?5:9),22,on?3:6,2);ctx.fill();ctx.restore();
 }
 function drawLever(l){
@@ -1786,7 +1814,7 @@ function drawLever(l){
   ctx.save();ctx.strokeStyle='#8f8562';ctx.lineWidth=4;ctx.lineCap='round';
   const tx=cx+Math.sin(a)*22,ty=base-6-Math.cos(a)*22;
   ctx.beginPath();ctx.moveTo(cx,base-6);ctx.lineTo(tx,ty);ctx.stroke();
-  ctx.fillStyle=l.col;sh(l.col,on?14:4);ctx.beginPath();ctx.arc(tx,ty,5,0,7);ctx.fill();ctx.shadowBlur=0;
+  glow('knob',l.col,on?14:4,tx-5,ty-5,10,10,dot(5));ctx.fillStyle=l.col;ctx.beginPath();ctx.arc(tx,ty,5,0,7);ctx.fill();
   ctx.fillStyle='#6d6346';ctx.beginPath();ctx.arc(cx,base,11,Math.PI,0);ctx.fill();
   ctx.fillStyle=l.col;ctx.fillRect(cx-6,base-3,12,2);
   ctx.restore();
@@ -1794,8 +1822,9 @@ function drawLever(l){
 function drawGem(g,t){
   if(S.gems.has(g.id))return;
   const cx=g.x+8,cy=g.y+8+Math.sin(t*.004+g.x)*2.2,m=g.type==='magma';
-  ctx.save();sh(m?'#ff5a2a':'#55ccff',10+Math.sin(t*.006+g.y)*4);
-  ctx.fillStyle=m?'#ff4b2b':'#3fb9ff';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+8,cy-2);ctx.lineTo(cx,cy+9);ctx.lineTo(cx-8,cy-2);ctx.closePath();ctx.fill();ctx.shadowBlur=0;
+  ctx.save();ctx.globalAlpha=.82+Math.sin(t*.006+g.y)*.18;
+  glow('gem',m?'#ff5a2a':'#55ccff',12,cx-8,cy-9,16,18,c=>{c.beginPath();c.moveTo(8,0);c.lineTo(16,7);c.lineTo(8,18);c.lineTo(0,7);c.closePath();c.fill()});ctx.globalAlpha=1;
+  ctx.fillStyle=m?'#ff4b2b':'#3fb9ff';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+8,cy-2);ctx.lineTo(cx,cy+9);ctx.lineTo(cx-8,cy-2);ctx.closePath();ctx.fill();
   ctx.fillStyle=m?'#ffc29a':'#dff6ff';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+8,cy-2);ctx.lineTo(cx,cy-1);ctx.lineTo(cx-8,cy-2);ctx.closePath();ctx.globalAlpha=.7;ctx.fill();
   ctx.restore();
 }
@@ -1807,7 +1836,10 @@ function drawExit(type,t,lit){
   rr(e.x+5,e.y+5,e.w-10,e.h-3,[9,9,0,0]);
   const on=!!(lit||S.won),g=cacheGrad(exitGrad,type+on,()=>{const g=ctx.createLinearGradient(0,e.y,0,e.y+e.h);g.addColorStop(0,on?col:'#120f09');g.addColorStop(1,'#0b0906');return g});
   ctx.fillStyle=g;ctx.globalAlpha=1;ctx.fill();
-  ctx.strokeStyle=col;ctx.lineWidth=2;sh(col,lit?18:6+Math.sin(t*.004)*3);ctx.stroke();ctx.shadowBlur=0;
+  ctx.strokeStyle=col;ctx.lineWidth=2;
+  const gw=e.w-10,gh=e.h-3;ctx.globalAlpha=lit?1:.8+Math.sin(t*.004)*.2;
+  glow('exit'+gw+'x'+gh,col,lit?18:7,e.x+5,e.y+5,gw,gh,c=>{c.beginPath();c.roundRect?c.roundRect(0,0,gw,gh,[9,9,0,0]):c.rect(0,0,gw,gh);c.lineWidth=2;c.stroke()});
+  ctx.globalAlpha=1;rr(e.x+5,e.y+5,gw,gh,[9,9,0,0]);ctx.stroke();
   const cx=e.x+e.w/2,cy=e.y+20;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=2;
   if(m){ctx.beginPath();ctx.moveTo(cx,cy-8);ctx.quadraticCurveTo(cx+8,cy,cx+4,cy+7);ctx.quadraticCurveTo(cx,cy+3,cx-4,cy+7);ctx.quadraticCurveTo(cx-8,cy,cx,cy-8);ctx.fill()}
   else{for(let i=0;i<3;i++){const a=i*Math.PI/3;ctx.beginPath();ctx.moveTo(cx-Math.cos(a)*8,cy-Math.sin(a)*8);ctx.lineTo(cx+Math.cos(a)*8,cy+Math.sin(a)*8);ctx.stroke()}}
@@ -1958,9 +1990,10 @@ const remoteRender={walk:0,lastX:0};
 let hudAt=-10;
 function draw(t){
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.drawImage(fit(bgC,0),0,0,W,H);
-  for(const p of S.plats.length?S.plats:PLATS)drawPlat(p,t);
-  ctx.drawImage(fit(wallC,wallVer),0,0,W,H);
+  ctx.drawImage(sceneLayer(),0,0,W,H);
+  const plats=S.plats.length?S.plats:PLATS;
+  for(const p of plats)drawPlat(p,t);
+  for(const p of plats)wallOver(p);
   drawLiquids(t);
   for(const b of BUTTONS)drawButton(b);
   if(S.mode)for(const l of LEVERS)drawLever(l);
