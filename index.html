@@ -464,7 +464,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.6';
+const BUILD='2026-12-26.7';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -682,6 +682,32 @@ const LEVELS=[
   {id:'doorR1',x:22*T,y:11*T,w:T,h:4*T,dy:4*T,sp:3,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'doorL2',x:4*T,y:6*T,w:T,h:4*T,dy:5*T,sp:3,trig:['r2'],col:'#8fe388',kind:'door'},
   {id:'doorR2',x:27*T,y:6*T,w:T,h:4*T,dy:5*T,sp:3,trig:['l2'],col:'#ff8a5a',kind:'door'},
+ ]},
+{name:'Лабиринт',map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#...........r.........b......#",
+"#.........................MI.#",
+"##...#################WW######",
+"#............................#",
+"#............................#",
+"#............................#",
+"#.............r....b.........#",
+"#############LL####WW#####...#",
+"#..........................###",
+"#..........................###",
+"#.......................######",
+"#1.2.r...b..............######",
+"#####LL#WW##########AA########",
+],
+ levers:[{id:'l1',c:11,r:9,dir:-1,col:'#8fe388'}],
+ buttons:[{id:'b1',c:12,r:14,col:GOLD},{id:'b2',c:18,r:14,col:GOLD},{id:'b3',c:7,r:9,col:PURPLE},{id:'b4',c:7,r:4,col:PURPLE},{id:'b5',c:10,r:4,col:'#ff8a5a'},{id:'b6',c:17,r:4,col:'#ff8a5a'}],
+ plats:[
+  {id:'d1',x:15*T,y:11*T,w:T,h:4*T,dy:4*T,sp:8,trig:['b1','b2'],col:GOLD,kind:'door'},
+  {id:'lift',x:2*T,y:9*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b3','b4'],col:PURPLE,kind:'lift'},
+  {id:'d2',x:14*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['b5','b6'],col:'#ff8a5a',kind:'door'},
+  {id:'d3',x:20*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['l1'],col:'#8fe388',kind:'door'},
  ]},
 ];
 const SOON=10-LEVELS.length; // заглушки «скоро» на карте

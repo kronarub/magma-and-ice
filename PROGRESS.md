@@ -1,4 +1,4 @@
-# Progress — 2026-12-26, build 2026-12-26.6
+# Progress — 2026-12-26, build 2026-12-26.7
 
 ## Done
 - Heroes are animated sprites (`sprites/heroes.png`, recoloured Kenney aliens, CC0): idle, 6-frame walk, jump; glow is baked in (no shadowBlur).
