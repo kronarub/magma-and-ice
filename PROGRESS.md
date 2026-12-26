@@ -1,7 +1,8 @@
-# Progress — 2026-12-26, build 2026-12-26.9
+# Progress — 2026-12-26, build 2026-12-26.10
 
 ## Done
 - 10 levels on the map (levels 3–10 added 2026-12-26), all built from existing mechanics. Each of 3–10 was passed by a scripted waypoint bot (7–24 s of game time); none has been played by a human, so real play time is unknown. Re-check with the autoplay test once it lands in dev.
+- Levels 4–10 were lengthened on 2026-12-26 (bot: 12–45 s each): latching "seal" levers (`once:true`) and `all:true` gates (every trigger needed, snapshot uses `platOn`), exits back at the start in 5, 9, 10. Levers passed again on a return trip must be `once:true`, or they switch off and shut a door.
 - Gotchas for level design: walls are drawn over platforms, so a lift resting inside solid floor is invisible; a door with positive `dy` sinks into the tier below and blocks it.
 - Weak devices: graphics tiers (Settings → Графика: auto/high/low, `?gfx=0|1|2`): no shadowBlur below high, 1× canvas and fewer particles on low; auto steps down when frames average over 22 ms. Draw rate capped near 60 fps (20 under open screens). Not checked on a real phone.
 - Heroes are animated sprites (`sprites/heroes.png`, recoloured Kenney aliens, CC0): idle, 6-frame walk, jump; glow is baked in (no shadowBlur).

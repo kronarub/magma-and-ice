@@ -470,7 +470,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.9';
+const BUILD='2026-12-26.10';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -581,19 +581,20 @@ const LEVELS=[
 "#12...........b.....b........#",
 "##############WW##############",
 ],
- levers:[{id:'l1',c:15,r:9,dir:1,col:'#8fe388'}],
+ levers:[{id:'l1',c:15,r:9,dir:1,col:'#8fe388',once:true},{id:'s1',c:28,r:9,dir:1,col:'#ff6fb0',once:true},{id:'s2',c:28,r:14,dir:1,col:'#ff6fb0',once:true}],
  buttons:[{id:'b1',c:8,r:14,col:GOLD},{id:'b2',c:8,r:9,col:GOLD},{id:'b3',c:22,r:9,col:PURPLE},{id:'b4',c:20,r:4,col:PURPLE}],
  plats:[
   {id:'lift1',x:3*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b1','b2'],col:GOLD,kind:'lift'},
   {id:'lift2',x:24*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b3','b4'],col:PURPLE,kind:'lift'},
   {id:'gate',x:17*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:2.5,trig:['l1'],col:'#8fe388',kind:'door'},
+  {id:'seal',x:5*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['s1','s2'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
 {name:'Кислотный мост',map:[
 "##############################",
 "#............................#",
 "#...........r................#",
 "#.....................b......#",
-"#.........................MI.#",
+"#............................#",
 "##...#######AA########WW######",
 "#............................#",
 "#............................#",
@@ -603,26 +604,27 @@ const LEVELS=[
 "#..........................###",
 "#..........................###",
 "#.......................######",
-"#12.......r...b.........######",
+"#MI..12...r...b.........######",
 "########AA##AA##AA##AA########",
 ],
- levers:[{id:'l1',c:10,r:9,dir:-1,col:'#8fe388'}],
+ levers:[{id:'l1',c:10,r:9,dir:-1,col:'#8fe388',once:true},{id:'s1',c:27,r:4,dir:1,col:'#ff6fb0',once:true}],
  buttons:[{id:'b1',c:7,r:9,col:GOLD},{id:'b2',c:7,r:4,col:GOLD}],
  plats:[
   {id:'lift',x:2*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b1','b2'],col:GOLD,kind:'lift'},
   {id:'gate',x:18*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:2.5,trig:['l1'],col:'#8fe388',kind:'door'},
+  {id:'seal',x:3*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['s1'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
 {name:'Шлюзы',map:[
 "##############################",
 "#............................#",
 "#............................#",
 "#............................#",
-"#............................#",
-"#............................#",
+"#.........................MI.#",
+"##...#################L#######",
 "#............................#",
 "#............................#",
 "#...........b..........r.....#",
-"#.MI.........................#",
+"#............................#",
 "#############L############...#",
 "#..........................###",
 "#..........................###",
@@ -631,12 +633,14 @@ const LEVELS=[
 "#############AA###############",
 ],
  levers:[],
- buttons:[{id:'b1',c:6,r:14,col:GOLD},{id:'b2',c:12,r:14,col:GOLD},{id:'b3',c:16,r:14,col:PURPLE},{id:'b4',c:22,r:14,col:PURPLE},{id:'b5',c:21,r:9,col:'#8fe388'},{id:'b6',c:15,r:9,col:'#8fe388'},{id:'b7',c:11,r:9,col:'#ff8a5a'},{id:'b8',c:5,r:9,col:'#ff8a5a'}],
+ buttons:[{id:'b1',c:6,r:14,col:GOLD},{id:'b2',c:12,r:14,col:GOLD},{id:'b3',c:16,r:14,col:PURPLE},{id:'b4',c:22,r:14,col:PURPLE},{id:'b5',c:21,r:9,col:'#8fe388'},{id:'b6',c:15,r:9,col:'#8fe388'},{id:'b7',c:11,r:9,col:'#ff8a5a'},{id:'b8',c:5,r:9,col:'#ff8a5a'},{id:'b9',c:6,r:9,col:'#8fe388'},{id:'b10',c:7,r:4,col:'#ff8a5a'},{id:'b11',c:12,r:4,col:PURPLE},{id:'b12',c:18,r:4,col:PURPLE}],
  plats:[
   {id:'d1',x:9*T,y:11*T,w:T,h:4*T,dy:4*T,sp:8,trig:['b1','b2'],col:GOLD,kind:'door'},
   {id:'d2',x:19*T,y:11*T,w:T,h:4*T,dy:4*T,sp:8,trig:['b3','b4'],col:PURPLE,kind:'door'},
   {id:'d3',x:18*T,y:6*T,w:T,h:4*T,dy:5*T,sp:8,trig:['b5','b6'],col:'#8fe388',kind:'door'},
   {id:'d4',x:8*T,y:6*T,w:T,h:4*T,dy:5*T,sp:8,trig:['b7','b8'],col:'#ff8a5a',kind:'door'},
+  {id:'lift',x:2*T,y:9*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b9','b10'],col:'#ff8a5a',kind:'lift'},
+  {id:'d5',x:15*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['b11','b12'],col:PURPLE,kind:'door'},
  ]},
 {name:'Башня',map:[
 "##############################",
@@ -656,12 +660,13 @@ const LEVELS=[
 "#12........r.........r.......#",
 "##########LLLL################",
 ],
- levers:[],
+ levers:[{id:'s1',c:28,r:14,dir:1,col:'#ff6fb0',once:true},{id:'s2',c:1,r:9,dir:1,col:'#ff6fb0',once:true}],
  buttons:[{id:'b1',c:17,r:14,col:GOLD},{id:'b2',c:17,r:9,col:PURPLE},{id:'b3',c:23,r:9,col:'#8fe388'},{id:'b4',c:16,r:4,col:'#8fe388'}],
  plats:[
   {id:'lift1',x:3*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
   {id:'lift2',x:24*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b2'],col:PURPLE,kind:'lift'},
   {id:'lift3',x:19*T,y:9*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b3','b4'],col:'#8fe388',kind:'lift'},
+  {id:'seal',x:5*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['s1','s2'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
 {name:'Обмен',map:[
 "##############################",
@@ -669,11 +674,11 @@ const LEVELS=[
 "#............................#",
 "#............................#",
 "#............................#",
-"#............................#",
+"#.............MI.............#",
 "#.............##.............#",
 "#.............##.............#",
-"#.....r.......##.......b.....#",
-"#M............##............I#",
+"#.....r...##..##..##...b.....#",
+"#.............##.............#",
 "#####WW#......##......#LL#####",
 "#........##...##...##........#",
 "#.............##.............#",
@@ -681,20 +686,21 @@ const LEVELS=[
 "#1.......r....##....b.......2#",
 "###AA#####################AA##",
 ],
- levers:[{id:'r1',c:25,r:14,dir:-1,col:GOLD},{id:'l1',c:11,r:14,dir:1,col:PURPLE},{id:'r2',c:25,r:9,dir:1,col:'#8fe388'},{id:'l2',c:2,r:9,dir:-1,col:'#ff8a5a'}],
+ levers:[{id:'r1',c:25,r:14,dir:-1,col:GOLD,once:true},{id:'l1',c:11,r:14,dir:1,col:PURPLE,once:true},{id:'r2',c:25,r:9,dir:1,col:'#8fe388',once:true},{id:'l2',c:2,r:9,dir:-1,col:'#ff8a5a',once:true},{id:'s1',c:28,r:9,dir:1,col:'#ff6fb0',once:true}],
  buttons:[],
  plats:[
   {id:'doorL1',x:7*T,y:11*T,w:T,h:4*T,dy:4*T,sp:3,trig:['r1'],col:GOLD,kind:'door'},
   {id:'doorR1',x:22*T,y:11*T,w:T,h:4*T,dy:4*T,sp:3,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'doorL2',x:4*T,y:6*T,w:T,h:4*T,dy:5*T,sp:3,trig:['r2'],col:'#8fe388',kind:'door'},
   {id:'doorR2',x:27*T,y:6*T,w:T,h:4*T,dy:5*T,sp:3,trig:['l2'],col:'#ff8a5a',kind:'door'},
+  {id:'ladder',x:12*T,y:4*T,w:T,h:4*T,dy:-4*T,sp:3,trig:['s1'],col:'#ff6fb0',kind:'door'},
  ]},
 {name:'Лабиринт',map:[
 "##############################",
 "#............................#",
 "#............................#",
 "#...........r.........b......#",
-"#.........................MI.#",
+"#............................#",
 "##...#################WW######",
 "#............................#",
 "#............................#",
@@ -704,23 +710,24 @@ const LEVELS=[
 "#..........................###",
 "#..........................###",
 "#.......................######",
-"#1.2.r...b..............######",
-"#####LL#WW##########AA########",
+"#MI.12.r..b.............######",
+"#######LL#WW########AA########",
 ],
- levers:[{id:'l1',c:11,r:9,dir:-1,col:'#8fe388'}],
+ levers:[{id:'l1',c:11,r:9,dir:-1,col:'#8fe388',once:true},{id:'s1',c:27,r:4,dir:1,col:'#ff6fb0',once:true}],
  buttons:[{id:'b1',c:12,r:14,col:GOLD},{id:'b2',c:18,r:14,col:GOLD},{id:'b3',c:7,r:9,col:PURPLE},{id:'b4',c:7,r:4,col:PURPLE},{id:'b5',c:10,r:4,col:'#ff8a5a'},{id:'b6',c:17,r:4,col:'#ff8a5a'}],
  plats:[
   {id:'d1',x:15*T,y:11*T,w:T,h:4*T,dy:4*T,sp:8,trig:['b1','b2'],col:GOLD,kind:'door'},
   {id:'lift',x:2*T,y:9*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b3','b4'],col:PURPLE,kind:'lift'},
   {id:'d2',x:14*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['b5','b6'],col:'#ff8a5a',kind:'door'},
   {id:'d3',x:20*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['l1'],col:'#8fe388',kind:'door'},
+  {id:'seal',x:3*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['s1'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
 {name:'Финал',map:[
 "##############################",
 "#............................#",
 "#............................#",
 "#..................r..b......#",
-"#.........................MI.#",
+"#............................#",
 "##...#######AA#####LL#WW######",
 "#............................#",
 "#............................#",
@@ -730,16 +737,17 @@ const LEVELS=[
 "#..........................###",
 "#..........................###",
 "#.......................######",
-"#1.2.....r...b..........######",
-"#####AA##LL##WW##AA###########",
+"#MI.12.....r...b........######",
+"#######AA##LL##WW##AA#########",
 ],
- levers:[{id:'l2',c:8,r:4,dir:1,col:'#8fe388'}],
+ levers:[{id:'l2',c:8,r:4,dir:1,col:'#8fe388',once:true},{id:'s1',c:27,r:4,dir:1,col:'#ff6fb0',once:true}],
  buttons:[{id:'b1',c:21,r:9,col:PURPLE},{id:'b2',c:16,r:9,col:PURPLE},{id:'b3',c:12,r:9,col:'#ff8a5a'},{id:'b4',c:8,r:9,col:'#ff8a5a'},{id:'b5',c:6,r:9,col:GOLD},{id:'b6',c:7,r:4,col:GOLD}],
  plats:[
   {id:'d1',x:19*T,y:6*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['b1','b2'],col:PURPLE,kind:'door'},
   {id:'d2',x:10*T,y:6*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['b3','b4'],col:'#ff8a5a',kind:'door'},
   {id:'lift',x:2*T,y:9*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b5','b6'],col:GOLD,kind:'lift'},
   {id:'d3',x:16*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['l2'],col:'#8fe388',kind:'door'},
+  {id:'seal',x:3*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['s1'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
 ];
 const SOON=10-LEVELS.length; // заглушки «скоро» на карте
@@ -822,10 +830,11 @@ function updateButtons(){
 }
 function leverState(id){const p=pendingLever[id];if(p&&performance.now()<p.until)return p.v;return S.levers[id]}
 const trigOn=id=>id in S.levers?leverState(id):!!pressed[id];
+const platOn=p=>p.all?p.trig.every(trigOn):p.trig.some(trigOn); // all — ворота «печати»: нужны все триггеры разом
 function updatePlats(){
   const hs=heroRects();
   for(const p of S.plats){
-    const act=p.trig.some(trigOn);
+    const act=platOn(p);
     const ty=p.y0+(act?p.dy:0);
     let ny=approach(p.y,ty,p.sp);
     if(ny>p.y){ // едет вниз — не давим героя, который стоит ПОД платформой (а не застрял в ней из-за лага)
@@ -848,6 +857,7 @@ function leverInteract(h){
   for(const l of LEVERS){
     const z={x:l.c*T+4,y:l.r*T+6,w:24,h:26};
     if(!overlap(h,z)||Math.abs(h.vx)<.5)continue;
+    if(l.once){if(!leverState(l.id))setLever(l.id,true);continue} // печать защёлкивается: в тупике герой разворачивается прямо на ней
     const on=Math.sign(h.vx)===l.dir;
     if(leverState(l.id)!==on)setLever(l.id,on);
   }
@@ -1196,7 +1206,7 @@ function bcNet(code){
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
-function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>p.trig.some(trigOn)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
+function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>platOn(p)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
 function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
 // ---- Быстрый канал: позиции и пинг идут по ненадёжному неупорядоченному каналу (как UDP).
 // Потерянный пакет не держит очередь: следующий пакет несёт 3 последние позиции и закрывает дыру.
@@ -1713,6 +1723,7 @@ function drawPlat(p,t){
   ctx.restore();
   ctx.fillStyle=p.col;
   if(p.kind==='lift')for(const dx of [p.w/2-18,p.w/2+18]){ctx.beginPath();ctx.moveTo(x+dx-5,y+p.h/2+3);ctx.lineTo(x+dx,y+p.h/2-4);ctx.lineTo(x+dx+5,y+p.h/2+3);ctx.fill()}
+  else if(p.all){ctx.strokeStyle=p.col;p.trig.forEach((id,k)=>{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16-k*16,5,0,7);ctx.fillStyle=leverState(id)?p.col:'#1b170f';ctx.fill();ctx.stroke()})} // по огоньку на каждую печать
   else{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16,4,0,7);ctx.fill()}
   ctx.restore();
 }
