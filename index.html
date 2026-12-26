@@ -464,7 +464,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.5';
+const BUILD='2026-12-26.6';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -656,6 +656,32 @@ const LEVELS=[
   {id:'lift1',x:3*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
   {id:'lift2',x:24*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b2'],col:PURPLE,kind:'lift'},
   {id:'lift3',x:19*T,y:9*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b3','b4'],col:'#8fe388',kind:'lift'},
+ ]},
+{name:'Обмен',map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#.............##.............#",
+"#.............##.............#",
+"#.....r.......##.......b.....#",
+"#M............##............I#",
+"#####WW#......##......#LL#####",
+"#........##...##...##........#",
+"#.............##.............#",
+"#...........######...........#",
+"#1.......r....##....b.......2#",
+"###AA#####################AA##",
+],
+ levers:[{id:'r1',c:25,r:14,dir:-1,col:GOLD},{id:'l1',c:11,r:14,dir:1,col:PURPLE},{id:'r2',c:25,r:9,dir:1,col:'#8fe388'},{id:'l2',c:2,r:9,dir:-1,col:'#ff8a5a'}],
+ buttons:[],
+ plats:[
+  {id:'doorL1',x:7*T,y:11*T,w:T,h:4*T,dy:4*T,sp:3,trig:['r1'],col:GOLD,kind:'door'},
+  {id:'doorR1',x:22*T,y:11*T,w:T,h:4*T,dy:4*T,sp:3,trig:['l1'],col:PURPLE,kind:'door'},
+  {id:'doorL2',x:4*T,y:6*T,w:T,h:4*T,dy:5*T,sp:3,trig:['r2'],col:'#8fe388',kind:'door'},
+  {id:'doorR2',x:27*T,y:6*T,w:T,h:4*T,dy:5*T,sp:3,trig:['l2'],col:'#ff8a5a',kind:'door'},
  ]},
 ];
 const SOON=10-LEVELS.length; // заглушки «скоро» на карте
