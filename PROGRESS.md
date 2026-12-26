@@ -1,4 +1,4 @@
-# Progress — 2026-12-19, build 2026-12-19.26
+# Progress — 2026-12-19, build 2026-12-19.27
 
 ## Done
 - Level map screen (nodes + paths, locks, 4 "скоро" stubs) and level 2 «Верхний ярус» (button+lift, lever+door on the stairs). Levels live in `LEVELS`, `loadLevel(i)`; progress in localStorage `mi-prog`. Online: the host picks the level (snapshot fields `li`, `mp`); the guest sees a read-only map; the guest map shows the host progress (snapshot field `pg`).

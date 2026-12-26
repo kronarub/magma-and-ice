@@ -364,7 +364,7 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
   <div class="mapw">
     <h2>Карта храма</h2>
     <p class="note" id="mapNote"></p>
-    <svg id="mapSvg" viewBox="0 0 800 340" role="group" aria-label="Уровни"></svg>
+    <svg id="mapSvg" viewBox="0 0 800 400" role="group" aria-label="Уровни"></svg>
     <div class="acts"><button class="btn" id="bMapBack">В меню</button></div>
   </div>
 </section>
@@ -464,7 +464,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.26';
+const BUILD='2026-12-19.27';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -533,8 +533,32 @@ const LEVELS=[
   {id:'door',x:19*T,y:3*T,w:T,h:5*T,dy:-5*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'lift',x:3*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
  ]},
+{name:'Перекрёсток',map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#..............r......MI.....#",
+"#......r..###LLLLL#######....#",
+"#......##.................####",
+"#.........................####",
+"#...##.................#######",
+"#12......b......b......#######",
+"#######WWWWW##################",
+],
+ levers:[{id:'l1',c:11,r:9,dir:1,col:PURPLE},{id:'l2',c:18,r:14,dir:1,col:GOLD}],
+ buttons:[],
+ plats:[
+  {id:'gate1',x:14*T,y:11*T,w:T,h:4*T,dy:4*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
+  {id:'gate2',x:21*T,y:4*T,w:T,h:6*T,dy:-5*T,sp:2.5,trig:['l2'],col:GOLD,kind:'door'},
+ ]},
 ];
-const SOON=4; // заглушки «скоро» на карте
+const SOON=10-LEVELS.length; // заглушки «скоро» на карте
 let LV=0,MAP,LEVERS,BUTTONS,PLATS,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
 function loadLevel(i){
   LV=i;const L=LEVELS[i];MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;
@@ -1198,7 +1222,7 @@ function recordWin(){
 let NETPROG=null; // у гостя на карте — прогресс хоста
 const progD=()=>S.mode==='guest'&&NETPROG?NETPROG:PROG.d;
 const isOpen=i=>i<LEVELS.length&&(i===0||!!progD()[i-1]);
-const NODES=[[90,250],[210,110],[340,235],[470,100],[590,230],[710,95]];
+const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285]]; // змейка в два ряда
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
@@ -1206,8 +1230,8 @@ function renderMap(){
   $('mapNote').textContent=ro?'Уровень выбирает хост. Прогресс общий, как у хоста':'Выберите уровень. Следующий откроется после прохождения этого';
   const total=LEVELS.length+SOON;
   for(let i=1;i<total&&i<NODES.length;i++){
-    const [x0,y0]=NODES[i-1],[x1,y1]=NODES[i],mx=(x0+x1)/2;
-    svg.append(svgEl('path',{class:'path'+(progD()[i-1]?' lit':''),d:`M${x0} ${y0} C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`}));
+    const [x0,y0]=NODES[i-1],[x1,y1]=NODES[i],mx=(x0+x1)/2,bend=x0===x1?x0+90:null;
+    svg.append(svgEl('path',{class:'path'+(progD()[i-1]?' lit':''),d:bend?`M${x0} ${y0} C${bend} ${y0} ${bend} ${y1} ${x1} ${y1}`:`M${x0} ${y0} C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`}));
   }
   for(let i=0;i<Math.min(total,NODES.length);i++){
     const [x,y]=NODES[i],d=progD()[i],open=isOpen(i),real=i<LEVELS.length;
