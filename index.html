@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.13';
+const BUILD='2026-12-26.14';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -540,22 +540,22 @@ const LEVELS=[
   {id:'door',x:19*T,y:3*T,w:T,h:5*T,dy:-5*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'lift',x:3*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
  ]},
-{name:'Перекрёсток',map:[
+{name:'Перекрёсток',keepBox:true,map:[
 "##############################",
 "#............................#",
 "#............................#",
 "#............................#",
 "#............................#",
 "#............................#",
+"#.........................MI.#",
+"#.......................######",
 "#............................#",
-"#............................#",
-"#............................#",
-"#..............r......MI.....#",
-"#......r..###LLLLL#######....#",
-"#......##.................####",
-"#.........................####",
-"#...##.................#######",
-"#12......b......b......#######",
+"#..............r....X........#",
+"#......r..###LLLLL########...#",
+"#......##................../##",
+"#........................./###",
+"#...##.................../####",
+"#12......b......b......./#####",
 "#######WWWWW##################",
 ],
  levers:[{id:'l1',c:11,r:9,dir:1,col:PURPLE},{id:'l2',c:18,r:14,dir:1,col:GOLD}],
@@ -602,10 +602,10 @@ const LEVELS=[
 "#............................#",
 "#............b....r..........#",
 "##...########WW###LL######...#",
-"#..........................###",
-"#..........................###",
-"#.......................######",
-"#MI..12...r...b.........######",
+"#........................../##",
+"#........................./###",
+"#......................../####",
+"#MI..12...r...b........./#####",
 "########AA##AA##AA##AA########",
 ],
  levers:[{id:'l1',c:10,r:9,dir:-1,col:'#8fe388',once:true},{id:'s1',c:27,r:4,dir:1,col:'#ff6fb0',once:true}],
@@ -627,10 +627,10 @@ const LEVELS=[
 "#...........b..........r.....#",
 "#............................#",
 "#############L############...#",
-"#..........................###",
-"#..........................###",
-"#.........r.........b...######",
-"#1.2....................######",
+"#........................../##",
+"#........................./###",
+"#.........r.........b..../####",
+"#1.2..................../#####",
 "#############AA###############",
 ],
  levers:[],
@@ -708,10 +708,10 @@ const LEVELS=[
 "#............................#",
 "#.............r....b.........#",
 "#############LL####WW#####...#",
-"#..........................###",
-"#..........................###",
-"#.......................######",
-"#MI.12.r..b.............######",
+"#........................../##",
+"#........................./###",
+"#......................../####",
+"#MI.12.r..b............./#####",
 "#######LL#WW########AA########",
 ],
  levers:[{id:'l1',c:11,r:9,dir:-1,col:'#8fe388',once:true},{id:'s1',c:27,r:4,dir:1,col:'#ff6fb0',once:true}],
@@ -752,13 +752,14 @@ const LEVELS=[
  ]},
 ];
 const SOON=10-LEVELS.length; // заглушки «скоро» на карте
-let LV=0,MAP,LEVERS,BUTTONS,PLATS,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
+let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,KEEPBOX,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
 function loadLevel(i){
-  LV=i;const L=LEVELS[i];MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;
-  tiles=MAP.map(r=>r.split(''));GEMS=[];EXITS={};STARTS={};
+  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;
+  tiles=MAP.map(r=>r.split(''));BOXES=[];GEMS=[];EXITS={};STARTS={};
   tiles.forEach((row,r)=>row.forEach((ch,c)=>{
     if(ch==='r'||ch==='b'){GEMS.push({id:c+'_'+r,type:ch==='r'?'magma':'ice',x:c*T+8,y:r*T+8,w:16,h:16});row[c]='.'}
     else if(ch==='1'||ch==='2'){STARTS[ch==='1'?'magma':'ice']={x:c*T+(T-HW)/2,y:(r+1)*T-HH};row[c]='.'}
+    else if(ch==='X'){BOXES.push({x:c*T+1,y:(r+1)*T-BOX_S});row[c]='.'}
     else if(ch==='M'||ch==='I'){EXITS[ch==='M'?'magma':'ice']={x:c*T-3,y:(r+1)*T-46,w:T+6,h:46};row[c]='.'}
   }));
   GEM_TOTAL={magma:GEMS.filter(g=>g.type==='magma').length,ice:GEMS.filter(g=>g.type==='ice').length};
@@ -768,6 +769,8 @@ loadLevel(0);
 const tileAt=(c,r)=>(c<0||r<0||c>=COLS||r>=ROWS)?'#':tiles[r][c];
 const solidCh=ch=>ch==='#'||ch==='L'||ch==='W'||ch==='A';
 const KILLS={L:'ice',W:'magma',A:'both'};
+const SLOPE={'/':-1,N:1}; // склоны 45°: '/' — подъём вправо, 'N' — спуск вправо; число — куда скатываются
+const BOX_S=30,PUSH=1.6,SLIDE=2.2,BOXSLIDE=2; // передвижной блок ('X'): размер и скорости
 const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 const approach=(v,t,s)=>v<t?Math.min(v+s,t):Math.max(v-s,t);
 const NAME={magma:'Уголёк',ice:'Льдинка'};
@@ -775,19 +778,22 @@ const OTHER={magma:'ice',ice:'magma'};
 
 // ================== Состояние ==================
 // mode: 'local' | 'host' | 'guest'. Хост выбирает героя (S.me), гостю достаётся второй.
-const S={mode:null,me:null,ep:0,heroes:{},levers:{},gems:new Set(),plats:[],time:0,won:false,dead:null,deadT:0,started:false};
+const S={mode:null,me:null,ep:0,heroes:{},levers:{},gems:new Set(),plats:[],boxes:[],time:0,won:false,dead:null,deadT:0,started:false};
 let pendingLever={};        // предсказанные гостем переключения рычагов
 let dirty=false,frameN=0,seq=0;
 const remote={buf:[],last:null,seq:-1,hidden:false,rtt:null,off:null}; // off — оценка смещения часов напарника (мин. задержка)
 const particles=[];
 let paused=false;const deadCause={};
 let RULE='restart';try{if(localStorage.getItem('mi-rule')==='respawn')RULE='respawn'}catch{} // если герой погиб: уровень заново или возрождение у старта // пауза: локально мир стоит, по сети только свой ввод выключен
-function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
+// drive — сколько кадров блок ведём мы и шлём напарнику; ext — сколько кадров берём его положение у напарника
+function mkBox(b){return{box:true,x:b.x,y:b.y,w:BOX_S,h:BOX_S,x0:b.x,y0:b.y,px:b.x,py:b.y,sx:b.x,sy:b.y,tx:b.x,ty:b.y,vx:0,vy:0,fdx:0,fdy:0,onGround:false,standOn:null,slope:0,drive:0,ext:0}}
+function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,slope:0,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
 function resetLevel(){
   S.heroes={magma:mkHero('magma'),ice:mkHero('ice')};
   S.levers=Object.fromEntries(LEVERS.map(l=>[l.id,false]));
   S.gems=new Set();
   S.plats=PLATS.map(p=>({...p,x0:p.x,y0:p.y,fdy:0,corr:0,moving:false}));
+  S.boxes=BOXES.map(mkBox);
   S.time=0;S.won=false;S.dead=null;S.deadT=0;S.deaths=0;S.rip=null;if(S.mode!=='guest')S.respawn=RULE==='respawn';for(const k in deadCause)delete deadCause[k];
   pendingLever={};remote.buf=[];remote.last=null;remote.seq=-1;
   particles.length=0;$('ovEnd').hidden=true;
@@ -828,20 +834,22 @@ function demoReset(){
   const feet=t=>Math.round((S.heroes[t].y+S.heroes[t].h)/T),col=t=>Math.floor((S.heroes[t].x+11)/T);
   DEMO={plan:window.ROUTES[LV]({S,T,feet,col}),st:{magma:0,ice:0},inp:{magma:NOIN,ice:NOIN}};
 }
-function demoWalk(t,tx,row){ // дойти до колонки и встать: true, когда на месте
+function demoWalk(t,tx,row,how,at){ // how: 'push' — толкать блок, 'jump' — прыгнуть левее колонки at
+  const push=how==='push'; // дойти до колонки и встать: true, когда на месте
   const h=S.heroes[t],cx=h.x+h.w/2,fr=Math.round((h.y+h.h)/T),inp={l:false,r:false,j:false};
-  const solid=(c,r)=>solidCh(tileAt(c,r))||S.plats.some(p=>p.x<=c*T+16&&p.x+p.w>c*T+16&&p.y<=r*T+16&&p.y+p.h>r*T+16);
+  const solid=(c,r)=>solidCh(tileAt(c,r))||(push?S.plats:S.plats.concat(S.boxes)).some(p=>p.x<=c*T+16&&p.x+p.w>c*T+16&&p.y<=r*T+16&&p.y+p.h>r*T+16);
   const bad=(c,r)=>{const k=KILLS[tileAt(c,r)];return k&&(k==='both'||k===t)};
   if(h.onGround&&Math.abs(cx-tx)<7&&(row==null||fr===row))return true;
   const dir=Math.sign(tx-cx)||1;if(Math.abs(cx-tx)>=5)inp[dir>0?'r':'l']=true;
   const ac=Math.floor((cx+dir*20)/T),ac2=Math.floor((cx+dir*8)/T);
   let jump=false;
-  if(h.onGround){ // стена или ступень впереди, обрыв, смертельный пол
+  const ramp=h.slope||[[ac,fr-1],[ac,fr],[ac2,fr]].some(([c,r])=>SLOPE[tileAt(c,r)]);
+  if(h.onGround&&!ramp){ // стена или ступень впереди, обрыв, смертельный пол
     if(solid(ac,fr-1)||(row!=null&&row<fr&&solid(ac,fr-2)&&!solid(ac,fr-3)))jump=true;
     if(!(solid(ac,fr)&&!bad(ac,fr))&&!solid(ac2,fr)&&!(row!=null&&row>fr))jump=true;
     if(bad(ac,fr))jump=true;
   }
-  inp.j=jump||(!h.onGround&&h.vy<0);
+  inp.j=jump||(how==='jump'&&h.onGround&&!h.prevJ&&cx<at*T)||(!h.onGround&&h.vy<0);
   DEMO.inp[t]=inp;return false;
 }
 function demoStep(){
@@ -849,7 +857,7 @@ function demoStep(){
     const w=DEMO.plan[t][DEMO.st[t]];DEMO.inp[t]=NOIN;
     if(!w)continue;
     if(w.wait){if(w.wait())DEMO.st[t]++;continue}
-    if(demoWalk(t,w[0]*T+16,w[1]))DEMO.st[t]++;
+    if(demoWalk(t,w[0]*T+16,w[1],w[2],w[3]))DEMO.st[t]++;
   }
 }
 
@@ -864,7 +872,7 @@ function heroRects(){ // все известные герои: свои точн
 }
 function updateButtons(){
   const hs=heroRects();
-  for(const b of BUTTONS){const bx=b.c*T+5,top=(b.r+1)*T;pressed[b.id]=hs.some(h=>h.x<bx+22&&h.x+h.w>bx&&Math.abs(h.y+h.h-top)<4)}
+  for(const b of BUTTONS){const bx=b.c*T+5,top=(b.r+1)*T;pressed[b.id]=hs.concat(S.boxes).some(h=>h.x<bx+22&&h.x+h.w>bx&&Math.abs(h.y+h.h-top)<4)}
 }
 function leverState(id){const p=pendingLever[id];if(p&&performance.now()<p.until)return p.v;return S.levers[id]}
 const trigOn=id=>id in S.levers?leverState(id):!!pressed[id];
@@ -877,7 +885,7 @@ function updatePlats(){
     let ny=approach(p.y,ty,p.sp);
     if(ny>p.y){ // едет вниз — не давим героя, который стоит ПОД платформой (а не застрял в ней из-за лага)
       const r={x:p.x,y:ny,w:p.w,h:p.h};
-      if(hs.some(h=>overlap(r,h)&&h.y>=p.y+p.h-1))ny=p.y;
+      if(hs.concat(S.boxes).some(h=>overlap(r,h)&&h.y>=p.y+p.h-1))ny=p.y;
     }
     ny+=p.corr;p.corr=0; // поправка от хоста важнее правила «не давить»: иначе мир может разойтись навсегда
     p.fdy=ny-p.y;p.moving=Math.abs(p.fdy)>.01;p.y=ny;
@@ -901,37 +909,124 @@ function leverInteract(h){
   }
 }
 
-// ================== Физика героя ==================
+// ================== Физика героев и блоков ==================
 function solidsAround(r){
   const out=[],c0=Math.floor(r.x/T),c1=Math.floor((r.x+r.w-.001)/T),r0=Math.floor(r.y/T),r1=Math.floor((r.y+r.h-.001)/T);
   for(let rr=r0;rr<=r1;rr++)for(let cc=c0;cc<=c1;cc++)if(solidCh(tileAt(cc,rr)))out.push({x:cc*T,y:rr*T,w:T,h:T});
   for(const p of S.plats)if(overlap(r,p))out.push(p);
+  for(const b of S.boxes)if(b!==r&&overlap(r,b))out.push(b);
   return out;
+}
+// Поверхность склона под серединой подошвы, не дальше reach ниже неё
+function slopeUnder(b,reach){
+  const cx=b.x+b.w/2,feet=b.y+b.h,c=Math.floor(cx/T);
+  for(let r=Math.floor((feet-16)/T);r<=Math.floor((feet+reach)/T);r++){
+    const ch=tileAt(c,r);if(!SLOPE[ch])continue;
+    const u=cx-c*T,y=ch==='/'?(r+1)*T-u:r*T+u;
+    if(feet>=y-reach-.01&&feet<=y+16)return{y,dir:SLOPE[ch]};
+  }
+  return null;
+}
+// Пока середина тела на склоне, уступ чуть выше поверхности (край пола наверху склона) не мешает
+const ledge=(b,sl,s)=>sl&&s.y>=sl.y-b.w/2-5&&!s.box;
+function moveX(b,onHit){
+  const px=b.x;b.x+=b.vx;
+  if(!b.vx)return;
+  const sl=slopeUnder(b,T),dir=Math.sign(b.vx);
+  for(const s of solidsAround(b)){
+    if(!overlap(b,s)||ledge(b,sl,s))continue;
+    if(b.slope&&!s.box&&b.y+b.h-s.y<=Math.abs(b.vx)+1){b.y=s.y-b.h;continue} // стык склона с полом
+    if(s.box&&onHit&&onHit(s,dir))continue;
+    b.x=dir>0?s.x-b.w:s.x+s.w;b.vx=0;
+  }
+  // высокая сторона склона — стенка
+  const edgeX=dir>0?b.x+b.w:b.x,c=Math.floor((edgeX-(dir>0?.001:0))/T),wall=dir>0?c*T:(c+1)*T;
+  if(dir>0?px+b.w<=wall+.001&&b.x+b.w>wall:px>=wall-.001&&b.x<wall)
+    for(let r=Math.floor(b.y/T);r<=Math.floor((b.y+b.h-.001)/T);r++)
+      if(SLOPE[tileAt(c,r)]===dir&&b.y+b.h>r*T+17){b.x=dir>0?wall-b.w:wall;b.vx=0}
+}
+function moveY(b){
+  const py=b.y,was=b.onGround,wasSlope=b.slope,reach=was&&b.vy>=0?Math.abs(b.vx)+4:0;
+  b.y+=b.vy;b.onGround=false;b.standOn=null;b.slope=0;
+  if(b.vy<0){const r=Math.floor(b.y/T); // снизу склон плоский, как обычный блок
+    for(let c=Math.floor(b.x/T);c<=Math.floor((b.x+b.w-.001)/T);c++)if(SLOPE[tileAt(c,r)]&&py>=(r+1)*T-.01){b.y=(r+1)*T;b.vy=0}}
+  const sl=slopeUnder(b,reach);
+  for(const s of solidsAround(b)){
+    if(!overlap(b,s)||(b.vy>=0&&ledge(b,sl,s)))continue;
+    if(b.vy>0){b.y=s.y-b.h;b.onGround=true;if(s.trig||s.box)b.standOn=s}
+    else if(b.vy<0){if(s.y>py+b.h/2)continue;b.y=s.y+s.h} // край пола под ногами — не потолок
+    b.vy=0;
+  }
+  if(sl&&!b.onGround&&(b.y+b.h>=sl.y-.01||(reach&&sl.y-(b.y+b.h)<=reach))){
+    b.y=sl.y-b.h;if(b.vy>=0){b.onGround=true;b.slope=sl.dir;b.vy=0}
+  }else if(wasSlope&&!b.onGround&&b.vy>=0){ // сошли со склона на ровный пол — не подпрыгиваем на стыке
+    const probe={x:b.x,y:b.y+reach,w:b.w,h:b.h},f=solidsAround(probe).find(s=>s!==b&&overlap(probe,s)&&s.y>=b.y+b.h-.01);
+    if(f){b.y=f.y-b.h;b.onGround=true;b.vy=0;if(f.trig||f.box)b.standOn=f}
+  }
+}
+// ---- Блоки. Обычно их считает каждый сам, а хост поправляет гостя. Кто толкает, тот и ведёт блок (хост главнее).
+const driveFrames=()=>45+Math.round((remote.rtt||0)/16.7);
+function boxBlocked(b,px,py){ // напарника и второго героя блок не давит и не расталкивает
+  return heroRects().some(h=>overlap(b,h)&&!overlap({x:px,y:py,w:b.w,h:b.h},h));
+}
+function pushBox(b,dir,h){
+  if(S.mode==='guest'&&b.ext>0)return false; // этот блок сейчас толкает хост
+  const px=b.x,py=b.y,vx=b.vx;
+  b.vx=dir*(h.slope===-dir?PUSH*.75:PUSH);moveX(b);
+  const sl=b.onGround&&slopeUnder(b,8);if(sl)b.y=sl.y-b.h;
+  b.vx=vx;
+  if(heroRects().some(o=>o!==h&&o.type!==h.type&&overlap(b,o))){b.x=px;b.y=py}
+  if(Math.abs(b.x-px)<.01)return false;
+  b.drive=driveFrames();b.ext=0;
+  h.x=dir>0?b.x-h.w:b.x+b.w;h.vx=dir*PUSH;
+  return true;
+}
+function resetBox(b){burst(b.x+b.w/2,b.y+b.h,'ice',8,2);Object.assign(b,mkBox({x:b.x0,y:b.y0}))}
+function updateBoxes(){
+  for(const b of S.boxes){
+    if(b.drive>0)b.drive--;
+    if(b.ext>0){b.ext--;b.x=b.tx;b.y=b.ty;b.vx=b.vy=0;b.onGround=true;b.standOn=null;b.slope=0}
+    else{
+      if(b.standOn){b.x+=b.standOn.fdx||0;b.y+=b.standOn.fdy||0}
+      for(const p of S.plats)if(p.fdy<0&&overlap(b,p)){b.y=p.y-b.h;b.vy=0}
+      const px=b.x,py=b.y;
+      b.vx=b.onGround&&b.slope?b.slope*BOXSLIDE:0;
+      moveX(b);
+      if(boxBlocked(b,px,py))b.x=px;
+      const y0=b.y;b.vy=Math.min(b.vy+GRAV,MAXFALL);
+      moveY(b);
+      if(boxBlocked(b,b.x,y0)){b.y=y0;b.vy=0;b.onGround=true}
+      // упал в лаву, воду или кислоту — возвращается на место
+      const foot=b.y+b.h,r=Math.round(foot/T);
+      if(Math.abs(foot-r*T)<1.5&&KILLS[tileAt(Math.floor((b.x+b.w/2)/T),r)]){resetBox(b);continue}
+      if(KEEPBOX&&b.y>b.y0+T){resetBox(b);continue} // свалился с яруса, где он нужен, — тоже возвращается
+    }
+    b.fdx=b.x-b.px;b.fdy=b.y-b.py;b.px=b.x;b.py=b.y; // сдвиг за кадр вместе с толчками — им везёт стоящих сверху
+    if(b.drive>0&&Math.abs(b.fdx)+Math.abs(b.fdy)>.1)b.drive=driveFrames();
+    if(b.ext>0){b.sx+=(b.x-b.sx)*.4;b.sy+=(b.y-b.sy)*.4}else{b.sx=b.x;b.sy=b.y}
+  }
 }
 function stepHero(h,inp){
   if(!h.alive)return;
-  if(h.standOn&&h.standOn.fdy)h.y+=h.standOn.fdy;               // платформа везёт
-  for(const p of S.plats)if(p.fdy<0&&overlap(h,p)){h.y=p.y-h.h;h.vy=Math.min(h.vy,0)} // подхватила снизу
-  const target=(inp.r-inp.l)*SPEED,a=h.onGround?.7:.45;
+  if(h.standOn){h.x+=h.standOn.fdx||0;h.y+=h.standOn.fdy||0}       // платформа или блок везёт
+  for(const list of [S.plats,S.boxes])for(const p of list)if(p.fdy<0&&overlap(h,p)&&h.y<p.y){h.y=p.y-h.h;h.vy=Math.min(h.vy,0)} // подхватила снизу
+  const dir=inp.r-inp.l,down=h.onGround?h.slope:0;
+  // на склоне: без ввода скатываемся, вниз бежим быстрее, вверх — медленнее
+  const target=!down?dir*SPEED:!dir?down*SLIDE:dir===down?down*SPEED*1.3:dir*SPEED*.7,a=h.onGround?.7:.45;
   h.vx+=Math.max(-a,Math.min(a,target-h.vx));
   if(inp.l!==inp.r)h.face=inp.r?1:-1;
   h.coyote=h.onGround?6:h.coyote-1;
   h.jumpBuf=inp.j&&!h.prevJ?6:h.jumpBuf-1;h.prevJ=inp.j;
-  if(h.jumpBuf>0&&h.coyote>0){h.vy=JUMP;h.jumpBuf=0;h.coyote=0;h.onGround=false;h.standOn=null;sfx('jump')}
+  if(h.jumpBuf>0&&h.coyote>0){h.vy=JUMP;h.jumpBuf=0;h.coyote=0;h.onGround=false;h.standOn=null;h.slope=0;sfx('jump')}
   if(!inp.j&&h.vy<-4)h.vy+=GRAV*1.1; // короткий прыжок при раннем отпускании
   h.vy=Math.min(h.vy+GRAV,MAXFALL);
-  h.x+=h.vx;
-  for(const s of solidsAround(h)){if(!overlap(h,s))continue;if(h.vx>0)h.x=s.x-h.w;else if(h.vx<0)h.x=s.x+s.w;h.vx=0}
+  const grounded=h.onGround;
+  moveX(h,(box,d)=>grounded&&dir===d&&box!==h.standOn&&pushBox(box,d,h));
   const air=!h.onGround,fall=h.vy;
-  h.y+=h.vy;h.onGround=false;h.standOn=null;
-  for(const s of solidsAround(h)){
-    if(!overlap(h,s))continue;
-    if(h.vy>0){h.y=s.y-h.h;h.onGround=true;if(s.trig)h.standOn=s;if(air&&fall>5)h.sq=1}
-    else if(h.vy<0)h.y=s.y+s.h;
-    h.vy=0;
-  }
+  moveY(h);
+  if(h.onGround&&air&&fall>5)h.sq=1;
   h.sq*=.82;
-  if(h.onGround&&Math.abs(h.vx)>.3)h.walk+=Math.abs(h.vx)*.12;
+  if(h.onGround&&Math.abs(h.vx)>.3&&(!h.slope||dir))h.walk+=Math.abs(h.vx)*.12; // скатывается — ногами не перебирает
 }
 function hazardAt(h){
   const foot=h.y+h.h,r=Math.round(foot/T);
@@ -978,7 +1073,7 @@ function tick(){
   if(!S.mode)return;
   if(paused&&S.mode==='local')return;
   if(DEMO&&!S.won&&!S.dead)demoStep();
-  updateButtons();updatePlats();
+  updateButtons();updatePlats();updateBoxes();
   const frozen=S.won||!!S.dead;
   for(const t of localTypes()){
     const h=S.heroes[t];
@@ -1245,7 +1340,7 @@ function bcNet(code){
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
-function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>platOn(p)?1:0),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
+function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>platOn(p)?1:0),bx:S.boxes.map(b=>[r1(b.x),r1(b.y)]),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
 function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
 // ---- Быстрый канал: позиции и пинг идут по ненадёжному неупорядоченному каналу (как UDP).
 // Потерянный пакет не держит очередь: следующий пакет несёт 3 последние позиции и закрывает дыру.
@@ -1277,7 +1372,8 @@ function netTick(){
   if(!net||!peer)return;
   if(frameN%2===0){ // своя позиция ~30 раз в секунду
     const h=S.heroes[S.me];
-    sentHist.push({s:seq++,t:Math.round(performance.now()),x:Math.round(h.x*10)/10,y:Math.round(h.y*10)/10,vx:Math.round(h.vx*10)/10,f:h.face,g:h.onGround,a:h.alive,e:h.atExit,p:h.standOn&&h.onGround?S.plats.indexOf(h.standOn):-1});
+    sentHist.push({s:seq++,t:Math.round(performance.now()),x:Math.round(h.x*10)/10,y:Math.round(h.y*10)/10,vx:Math.round(h.vx*10)/10,f:h.face,g:h.onGround,a:h.alive,e:h.atExit,p:h.standOn&&h.onGround?(h.standOn.box?100+S.boxes.indexOf(h.standOn):S.plats.indexOf(h.standOn)):-1,
+      bx:S.boxes.flatMap((b,i)=>b.drive>0?[[i,r1(b.x),r1(b.y)]]:[])});
     if(sentHist.length>3)sentHist.shift();
     const pkt={k:'pos',ep:S.ep,list:sentHist};
     if(sendFast(pkt))countOut('pos',pkt);else net.send('pos',pkt,peer);
@@ -1303,6 +1399,10 @@ function onRemotePos(m){
     NS.late.push(nowT-tl);if(NS.late.length>90)NS.late.shift();
   }
   remote.seq=m.s;remote.last=m;
+  for(const [i,x,y] of m.bx||[]){
+    const b=S.boxes[i];if(!b||(S.mode==='host'&&b.drive>0))continue; // спорный блок ведёт хост
+    b.tx=x;b.ty=y;b.ext=20;b.drive=0;
+  }
   remote.buf.push({t:tl,x:m.x,y:m.y,vx:m.vx,f:m.f,g:m.g,p:m.p??-1});
   if(remote.buf.length>40)remote.buf.shift();
 }
@@ -1321,6 +1421,8 @@ function onSnapshot(st){ // гость принимает авторитетны
   // Снимок шёл к нам ~половину пинга: досчитываем, куда платформа хоста успела уехать за это время, и сравниваем с этим
   const lagF=Math.min(30,(remote.rtt!=null?remote.rtt/2:0)/16.7);
   S.plats.forEach((p,i)=>{const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
+  (st.bx||[]).forEach(([x,y],i)=>{const b=S.boxes[i];if(!b||b.drive>0||b.ext>0)return;
+    const dx=x-b.x,dy=y-b.y;if(Math.abs(dx)+Math.abs(dy)<2)return;const k=Math.abs(dx)+Math.abs(dy)>48?1:.3;b.x+=dx*k;b.y+=dy*k});
   NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
   S.time=st.tm;S.started=st.st;S.respawn=!!st.rs;
   if(st.pg)NETPROG=st.pg;
@@ -1726,11 +1828,14 @@ function fit(src,ver){
 function buildStatic(){
   wallVer++;wl.clearRect(0,0,W,H);liquids.length=0;
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
-    const ch=tileAt(c,r);if(!solidCh(ch))continue;
-    const x=c*T,y=r*T;
+    const ch=tileAt(c,r);if(!solidCh(ch)&&!SLOPE[ch])continue;
+    const x=c*T,y=r*T,d=SLOPE[ch];
+    if(d){wl.save();wl.beginPath();wl.moveTo(x,y+T);wl.lineTo(x+T,y+T);wl.lineTo(d<0?x+T:x,y);wl.closePath();wl.clip()}
     wl.fillStyle='#2c271b';wl.fillRect(x,y,T,T);
     for(let i=0;i<4;i++){const by=y+(i>>1)*16,off=((r+(i>>1))%2)*16,bx=x+(i&1)*32-off;
       for(const xx of [bx,bx+32]){const cx=Math.max(x,xx+1),cw=Math.min(x+T,xx+31)-cx;if(cw<=0)continue;const v=hash(c*2+(i&1),r*2+(i>>1),3);wl.fillStyle=`rgb(${78+v*26|0},${70+v*22|0},${48+v*14|0})`;wl.fillRect(cx,by+1,cw,14)}}
+    if(d){ // светлая кромка по наклону
+      wl.strokeStyle='#a39467';wl.lineWidth=7;wl.beginPath();wl.moveTo(x-2,d<0?y+T+2:y-2);wl.lineTo(x+T+2,d<0?y-2:y+T+2);wl.stroke();wl.restore();continue}
     if(!solidCh(tileAt(c,r-1))){wl.fillStyle='#a39467';wl.fillRect(x,y,T,3);wl.fillStyle='rgba(0,0,0,.25)';wl.fillRect(x,y+3,T,2)}
     if(!solidCh(tileAt(c,r+1))){wl.fillStyle='rgba(0,0,0,.35)';wl.fillRect(x,y+T-3,T,3)}
     if(!solidCh(tileAt(c-1,r))){wl.fillStyle='rgba(255,240,200,.08)';wl.fillRect(x,y,2,T)}
@@ -1773,6 +1878,16 @@ function drawPlat(p,t){
   if(p.kind==='lift')for(const dx of [p.w/2-18,p.w/2+18]){ctx.beginPath();ctx.moveTo(x+dx-5,y+p.h/2+3);ctx.lineTo(x+dx,y+p.h/2-4);ctx.lineTo(x+dx+5,y+p.h/2+3);ctx.fill()}
   else if(p.all){ctx.strokeStyle=p.col;p.trig.forEach((id,k)=>{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16-k*16,5,0,7);ctx.fillStyle=leverState(id)?p.col:'#1b170f';ctx.fill();ctx.stroke()})} // по огоньку на каждую печать
   else{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16,4,0,7);ctx.fill()}
+  ctx.restore();
+}
+function drawBox(b){
+  const x=b.sx,y=b.sy,w=b.w;
+  ctx.save();
+  rr(x,y,w,w,4);ctx.fillStyle='#8d877a';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#14110b';ctx.stroke();
+  ctx.fillStyle='#a9a394';ctx.fillRect(x+4,y+4,w-8,w-8);
+  ctx.strokeStyle='#6a6457';ctx.lineWidth=3;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x+9,y+9);ctx.lineTo(x+w-9,y+w-9);ctx.moveTo(x+w-9,y+9);ctx.lineTo(x+9,y+w-9);ctx.stroke();
+  ctx.fillStyle='#f2c94c';for(const [dx,dy] of [[2,2],[w-7,2],[2,w-7],[w-7,w-7]])ctx.fillRect(x+dx,y+dy,5,5);
   ctx.restore();
 }
 function drawButton(b){
@@ -1918,7 +2033,7 @@ function drawHero(type,x,y,face,sq,walk,onG,t){
   ctx.restore();
 }
 // если напарник стоит на платформе, рисуем его на НАШЕЙ платформе: иначе из-за задержки он «отстаёт» от лифта
-function onPlatY(v){const p=v.p>=0&&S.plats[v.p];return p?p.y-HH:v.y}
+function onPlatY(v){const p=v.p>=100?S.boxes[v.p-100]:v.p>=0&&S.plats[v.p];return p?p.y-HH:v.y}
 // Адаптивная задержка интерполяции: при ровной сети ~80 мс, при скачущей — больше запас, чтобы не уходить в экстраполяцию
 let interpDelay=100;
 const lateP90=()=>{const a=NS.late.slice().sort((x,y)=>x-y);return a.length?a[Math.floor(a.length*.9)]:null};
@@ -1972,6 +2087,7 @@ function draw(t){
     drawExit(ty,t,lit);
   }
   for(const g of GEMS)drawGem(g,t);
+  for(const b of S.boxes)drawBox(b);
   if(REPLAY){
     for(const ty of ['magma','ice']){const h=S.heroes[ty];if(h.alive)drawHero(ty,h.x,h.y,h.face,0,h.walk,h.onGround,t)}
     const g=REPLAY.ghost;if(g){ctx.save();ctx.strokeStyle='rgba(255,255,255,.75)';ctx.setLineDash([3,3]);ctx.strokeRect(g.x+.5,g.y+.5,HW-1,HH-1);ctx.restore()}
@@ -1993,7 +2109,7 @@ function draw(t){
 // ================== Запись игры и просмотр ==================
 // Кадр (20 в секунду): [t мс, попытка, Уголёк x,y,флаги, Льдинка x,y,флаги, ввод, напарник-сырой x,y,платформа,
 //   рычаги(биты), кнопки(биты), [y платформ], самоцветы(биты), состояние(биты), пинг, игровое время]
-const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs'];
+const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs','boxes'];
 // Сетевая статистика раз в секунду — всё, что показывает отладочная панель
 const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer','interpDelayMs','lateP90Ms','fastChannel'];
 const jitterMs=()=>{const g=NS.gaps;if(!g.length)return null;const m=g.reduce((a,b)=>a+b,0)/g.length;return g.reduce((a,b)=>a+Math.abs(b-m),0)/g.length};
@@ -2026,7 +2142,7 @@ function recFrame(){
     bits(LEVERS,l=>leverState(l.id)),bits(BUTTONS,b=>pressed[b.id]),S.plats.map(p=>r1(p.y)),
     bits(GEMS,g=>S.gems.has(g.id)),(S.dead==='magma'?1:0)|(S.dead==='ice'?2:0)|(S.won?4:0)|(S.started?8:0)|(remote.hidden?16:0)|(peer?32:0)|(document.hidden?64:0),
     remote.rtt!=null?Math.round(remote.rtt):-1,S.time,
-    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay)]);
+    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay),S.boxes.map(b=>[r1(b.x),r1(b.y)])]);
   if(REC.f.length>REC_MAX+200)REC.f.splice(0,200);
 }
 function recExport(){
@@ -2103,6 +2219,7 @@ function applyFrame(f){
   S.dead=f[16]&1?'magma':f[16]&2?'ice':null;S.won=!!(f[16]&4);
   remote.rtt=f[17]<0?null:f[17];S.time=f[18];
   R.ghost=f[9]!=null?{x:f[9],y:f[10]}:null;
+  (f[23]||[]).forEach(([x,y],k)=>{const b=S.boxes[k];if(b){b.x=b.sx=x;b.y=b.sy=y}});
 }
 const arrows=(b,o)=>((b>>o&1)?'←':'')+((b>>o&2)?'→':'')+((b>>o&4)?'↑':'')||'—';
 function statAt(rec,t){const S2=rec.stats||[];let best=null;for(const x of S2){if(x[0]<=t)best=x;else break}return best}
@@ -2244,7 +2361,7 @@ function frame(now){
   if(now-porAt>=30&&(!$('ovMenu').hidden||!$('ovOnline').hidden)){porAt=now;drawPortraits(now)}
 }
 requestAnimationFrame(frame);
-window.__g={showDemo,get DEMO(){return DEMO},S,PROG,tileAt,solidCh,KILLS,EXITS,pickLevel,openMap,loadLevel,toMap,get LV(){return LV},remote,keys,NS,REC,DiagPC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
+window.__g={showDemo,get BOXES(){return S.boxes},get DEMO(){return DEMO},S,PROG,tileAt,solidCh,KILLS,EXITS,pickLevel,openMap,loadLevel,toMap,get LV(){return LV},remote,keys,NS,REC,DiagPC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
 }
 </script>
 </body>

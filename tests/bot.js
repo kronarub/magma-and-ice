@@ -27,16 +27,17 @@ function solveInPage({lv,needGems,maxMoves,K,cap,reachOnly}){
   S.mode='local';g.pickLevel(lv); // без клика по кнопке: иначе включится звук и каждый прыжок бота создаст узел WebAudio
   if(g.LV!==lv){B.loadLevel(lv);B.resetLevel();S.started=true} // уровень ещё закрыт на карте
   const L=B.level(),T=32,H=['magma','ice'].map(t=>S.heroes[t]);
-  const F=['x','y','vx','vy','onGround','alive','face','coyote','jumpBuf','prevJ','sq','atExit','walk'];
-  const save=()=>({h:H.map(h=>{const o=F.map(k=>h[k]);o.push(S.plats.indexOf(h.standOn));return o}),
+  const F=['x','y','vx','vy','onGround','alive','slope','face','coyote','jumpBuf','prevJ','sq','atExit','walk'];
+  const save=()=>({h:H.map(h=>{const o=F.map(k=>h[k]);o.push(S.plats.indexOf(h.standOn),S.boxes.indexOf(h.standOn));return o}),b:S.boxes.map(b=>({...b,standOn:S.plats.indexOf(b.standOn),on:S.boxes.indexOf(b.standOn)})),
     l:{...S.levers},g:[...S.gems],p:S.plats.map(p=>[p.y,p.fdy,p.moving,p.x,p.fdx||0])});
   function load(s){
-    for(let i=0;i<2;i++){const h=H[i],o=s.h[i];F.forEach((k,j)=>h[k]=o[j]);h.standOn=o[F.length]<0?null:S.plats[o[F.length]]}
+    for(let i=0;i<2;i++){const h=H[i],o=s.h[i];F.forEach((k,j)=>h[k]=o[j]);h.standOn=S.plats[o[F.length]]||S.boxes[o[F.length+1]]||null}
+    s.b.forEach((o,i)=>{const b=S.boxes[i];Object.assign(b,o);b.standOn=S.plats[o.standOn]||S.boxes[o.on]||null});
     Object.assign(S.levers,s.l);S.gems=new Set(s.g);S.plats.forEach((p,i)=>{let fdx;[p.y,p.fdy,p.moving,p.x,fdx]=s.p[i];if('fdx'in p)p.fdx=fdx});
   }
   // один кадр: то же и в том же порядке, что в tick() для локальной игры
   function step(inp){
-    B.particles.length=0;B.updateButtons();B.updatePlats();
+    B.particles.length=0;B.updateButtons();B.updatePlats();B.updateBoxes();
     for(let i=0;i<2;i++){
       const h=H[i];B.stepHero(h,inp[i]);B.leverInteract(h);B.gemCheck(h);
       if(B.hazardAt(h))return false;
@@ -48,7 +49,7 @@ function solveInPage({lv,needGems,maxMoves,K,cap,reachOnly}){
   const pair=(i,m)=>i?[N,MOVES[m]]:[MOVES[m],N];
   const bits=()=>L.LEVERS.map(l=>S.levers[l.id]?1:0).join('');
   const onButton=(h,b)=>{const bx=b.c*T+5,top=(b.r+1)*T;return h.x<bx+22&&h.x+h.w>bx&&Math.abs(h.y+h.h-top)<4};
-  const resting=h=>h.onGround&&Math.abs(h.vx)<.3;
+  const resting=h=>h.onGround&&Math.abs(h.vx)<.3&&!h.slope;
   // какие подцели выполнены в текущем состоянии для героя i
   function targets(i,start){
     const h=H[i],out=[];
@@ -56,7 +57,7 @@ function solveInPage({lv,needGems,maxMoves,K,cap,reachOnly}){
     for(const l of L.LEVERS)if(!!S.levers[l.id]!==!!start.l[l.id])out.push('lever'+l.id+(S.levers[l.id]?'+':'-'));
     if(resting(h)){
       for(const b of L.BUTTONS)if(onButton(h,b))out.push('button'+b.id);
-      if(h.standOn){const p=h.standOn,c=h.x+h.w/2;out.push('plat'+S.plats.indexOf(p)+':'+Math.max(0,Math.floor((c-p.x)/T))+(p.y===p.y0?'a':'b'))}
+      if(h.standOn&&!h.standOn.box){const p=h.standOn,c=h.x+h.w/2;out.push('plat'+S.plats.indexOf(p)+':'+Math.max(0,Math.floor((c-p.x)/T))+(p.y===p.y0?'a':'b'))}
       if(h.atExit)out.push('exit');
       out.push('spot'+Math.floor(h.x/(T*5))+','+Math.floor(h.y/(T*3))); // просто перейти в другое место
     }
@@ -74,7 +75,7 @@ function solveInPage({lv,needGems,maxMoves,K,cap,reachOnly}){
           for(let f=0;f<K&&ok;f++)ok=step(inp)&&!early();
           if(!ok)continue;
           const h=H[i];let k=(h.x>>3)+','+(h.y>>3)+','+Math.round(h.vx/2)+','+Math.round(h.vy/4)+(h.onGround?'g':'')+(h.prevJ?'j':'')+(h.coyote>0?'c':'')+(resting(h)?'s':'')+';';
-          for(const p of S.plats)k+=(p.x>>3)+':'+(p.y>>3)+'.';k+=bits()+S.gems.size;
+          for(const p of S.plats.concat(S.boxes))k+=(p.x>>3)+':'+(p.y>>3)+'.';k+=bits()+S.gems.size;
           if(seen.has(k))continue;seen.add(k);n++;
           const child={s:save(),prev:node,m};next.push(child);
           for(const t of targets(i,start))if(!had.has(t)&&!found.has(t))found.set(t,child);
@@ -96,7 +97,7 @@ function solveInPage({lv,needGems,maxMoves,K,cap,reachOnly}){
   }
   const done=()=>H[0].atExit&&H[1].atExit&&(!needGems||S.gems.size===L.GEMS.length);
   const early=()=>needGems&&H[0].atExit&&H[1].atExit&&S.gems.size<L.GEMS.length; // игра объявит победу и не даст добрать
-  const world=()=>H.map(h=>(h.x>>6)+','+(h.y>>5)+','+S.plats.indexOf(h.standOn)+(h.atExit?'e':'')).join(';')+bits()+S.plats.map(p=>(p.x>>4)+':'+(p.y>>4)).join('.')+'/'+[...S.gems].sort().join();
+  const world=()=>H.map(h=>(h.x>>6)+','+(h.y>>5)+','+S.plats.indexOf(h.standOn)+(h.atExit?'e':'')).join(';')+bits()+S.plats.concat(S.boxes).map(p=>(p.x>>4)+':'+(p.y>>4)).join('.')+'/'+[...S.gems].sort().join();
   const heap=[];
   const push=n=>{heap.push(n);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p].f<=n.f)break;heap[i]=heap[p];i=p}heap[i]=n};
   const pop=()=>{const top=heap[0],n=heap.pop();if(heap.length){let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1].f<heap[c].f)c++;if(heap[c].f>=n.f)break;heap[i]=heap[c];i=c}heap[i]=n}return top};
@@ -175,7 +176,7 @@ const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s)%60).padStart(2,'0');
       // даём боту доступ к внутренностям только в тестовой копии страницы — сама игра не меняется
       const src=body.toString(),mark='window.__g={';
       if(!src.includes(mark))throw new Error('в index.html не найдено '+mark);
-      body=src.replace(mark,mark+'bot:{stepHero,updateButtons,updatePlats,leverInteract,gemCheck,hazardAt,exitCheck,resetLevel,loadLevel,particles,rec:REC,count:LEVELS.length,names:LEVELS.map(l=>l.name),level:()=>({GEMS,EXITS,LEVERS,BUTTONS})},');
+      body=src.replace(mark,mark+'bot:{stepHero,updateButtons,updatePlats,updateBoxes,leverInteract,gemCheck,hazardAt,exitCheck,resetLevel,loadLevel,particles,rec:REC,count:LEVELS.length,names:LEVELS.map(l=>l.name),level:()=>({GEMS,EXITS,LEVERS,BUTTONS})},');
     }
     res.setHeader('content-type',p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'text/javascript':'application/octet-stream');
     res.end(body);
