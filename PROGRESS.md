@@ -1,6 +1,7 @@
 # Progress — 2026-12-19, build 2026-12-19.26
 
 ## Done
+- Heroes are animated sprites (`sprites/heroes.png`, recoloured Kenney aliens, CC0): idle, 6-frame walk, jump; glow is baked in (no shadowBlur).
 - Level map screen (nodes + paths, locks, 4 "скоро" stubs) and level 2 «Верхний ярус» (button+lift, lever+door on the stairs). Levels live in `LEVELS`, `loadLevel(i)`; progress in localStorage `mi-prog`. Online: the host picks the level (snapshot fields `li`, `mp`); the guest sees a read-only map; the guest map shows the host progress (snapshot field `pg`).
 - One level (30×16 tiles): lava/water/acid, two levers, a button, a door and a lift, gems, two exits.
 - Local play on one keyboard (Уголёк: A D W, Льдинка: arrows) and online by room link/QR/code (P2P, TURN in Settings when NAT blocks the direct path).

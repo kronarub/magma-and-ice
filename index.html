@@ -464,7 +464,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-19.26';
+const BUILD='2026-12-19.27';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -1519,29 +1519,17 @@ function drawExit(type,t,lit){
   else{for(let i=0;i<3;i++){const a=i*Math.PI/3;ctx.beginPath();ctx.moveTo(cx-Math.cos(a)*8,cy-Math.sin(a)*8);ctx.lineTo(cx+Math.cos(a)*8,cy+Math.sin(a)*8);ctx.stroke()}}
   ctx.restore();
 }
+// Спрайты героев (sprites/heroes.png, Kenney CC0): строка на героя, кадры: стойка, 6 шагов, прыжок. Свечение уже в картинке — без shadowBlur
+const SPR=new Image();SPR.src='sprites/heroes.png';
+const SFW=88,SFH=112,SK=34/92,WALKSEEN={};
 function drawHero(type,x,y,face,sq,walk,onG,t){
-  const m=type==='magma',bob=onG?Math.abs(Math.sin(walk))*-1.5:0;
-  ctx.save();ctx.translate(x+HW/2,y+HH+bob);
-  const sx=1+sq*.22,sy=1-sq*.22;ctx.scale(sx,sy);
-  ctx.shadowColor=m?'#ff6a00':'#7fe3ff';ctx.shadowBlur=m?16+Math.sin(t*.01)*3:12;
-  const g=ctx.createLinearGradient(0,-HH,0,0);
-  if(m){g.addColorStop(0,'#4a2c1c');g.addColorStop(1,'#1e110a')}else{g.addColorStop(0,'#effcff');g.addColorStop(1,'#78cff7')}
-  rr(-HW/2,-HH,HW,HH,m?6:5);ctx.fillStyle=g;ctx.fill();ctx.shadowBlur=0;
-  if(m){ // светящиеся трещины
-    ctx.strokeStyle=`rgba(255,${150+Math.sin(t*.008)*40|0},60,.95)`;ctx.lineWidth=1.6;ctx.beginPath();
-    ctx.moveTo(-11,-8);ctx.lineTo(-5,-5);ctx.lineTo(-2,-9);ctx.lineTo(4,-4);ctx.lineTo(11,-7);
-    ctx.moveTo(-6,-27);ctx.lineTo(-3,-23);ctx.moveTo(7,-28);ctx.lineTo(5,-22);ctx.lineTo(9,-19);
-    ctx.moveTo(-2,-9);ctx.lineTo(-1,0);ctx.stroke();
-  }else{ // грани льда
-    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.3;rr(-HW/2+.6,-HH+.6,HW-1.2,HH-1.2,5);ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.moveTo(-8,-25);ctx.lineTo(-3,-25);ctx.lineTo(-8,-13);ctx.closePath();ctx.fill();
-    if(Math.sin(t*.005)>.85){ctx.fillStyle='#fff';ctx.fillRect(6,-24,1.5,5);ctx.fillRect(4.3,-22.3,5,1.5)}
-  }
-  const ex=face*2.2;
-  ctx.fillStyle=m?'#ffe7a3':'#ffffff';
-  for(const dx of [-5,5]){ctx.beginPath();ctx.ellipse(dx+ex,-17,3,3.8,0,0,7);ctx.fill()}
-  ctx.fillStyle=m?'#2b0c00':'#0f3554';
-  for(const dx of [-5,5]){ctx.beginPath();ctx.arc(dx+ex+face*1,-16.6,1.7,0,7);ctx.fill()}
+  const m=type==='magma',w=WALKSEEN[type]||(WALKSEEN[type]={v:walk,t:-1e9});
+  if(w.v!==walk){w.v=walk;w.t=t}
+  const moving=t-w.t<100,fr=!onG?7:moving?1+(Math.floor(walk*.7)%6):0;
+  const breathe=fr===0?Math.sin(t*.004+(m?0:2))*.02:0;
+  ctx.save();ctx.translate(x+HW/2,y+HH);ctx.scale((face<0?-1:1)*(1+sq*.22-breathe*.5),1-sq*.22+breathe);
+  if(SPR.complete&&SPR.naturalWidth)ctx.drawImage(SPR,fr*SFW,m?0:SFH,SFW,SFH,-SFW*SK/2,-(SFH-7)*SK,SFW*SK,SFH*SK);
+  else{rr(-HW/2,-HH,HW,HH,6);ctx.fillStyle=m?'#f9591e':'#8ce0ff';ctx.fill()} // картинка ещё грузится
   ctx.restore();
 }
 // если напарник стоит на платформе, рисуем его на НАШЕЙ платформе: иначе из-за задержки он «отстаёт» от лифта
