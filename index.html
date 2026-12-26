@@ -406,6 +406,12 @@ h1 .m{color:var(--magma)}h1 .i{color:var(--ice)}h1 .and{color:var(--sand);font-w
     <textarea id="turnIn" spellcheck="false" style="width:100%;height:96px;font:12px/1.45 var(--mono);margin-top:6px" aria-label="Данные сервера-посредника" placeholder='[{"urls":"turn:example.relay.metered.ca:80","username":"…","credential":"…"}]'></textarea>
     <div class="acts" style="margin-top:10px"><button class="btn pri" id="bTurnSave">Сохранить</button><button class="btn" id="bTurnTest">Проверить</button><button class="btn" id="bTurnClear">Убрать</button></div>
     <p class="note" id="turnStatus" style="margin-top:8px"></p>
+    <h3>Графика</h3>
+    <div class="ctls" role="radiogroup" aria-label="Графика">
+      <label><input type="radio" name="gfx" value="auto"><span><b>Авто</b> если игра тормозит, свечение и чёткость снижаются сами</span></label>
+      <label><input type="radio" name="gfx" value="high"><span><b>Красиво</b> всегда свечение и полное разрешение</span></label>
+      <label><input type="radio" name="gfx" value="low"><span><b>Для слабых устройств</b> без свечения, разрешение ниже, меньше частиц</span></label>
+    </div>
     <h3>Если герой погиб</h3>
     <div class="ctls" role="radiogroup" aria-label="Если герой погиб">
       <label><input type="radio" name="rule" value="restart"><span><b>Уровень заново</b> как в классике: оба начинают сначала</span></label>
@@ -464,7 +470,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.8';
+const BUILD='2026-12-26.9';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -952,6 +958,12 @@ function tick(){
 // Транспорт: Trystero (WebRTC, сигнализация через публичные Nostr-релеи)
 // или BroadcastChannel для теста в двух вкладках (?net=bc). ?lag=120 — искусственная задержка.
 const qs=new URLSearchParams(location.search);
+// Качество графики: 2 — полное (свечение), 1 — без свечения (shadowBlur самая дорогая операция canvas), 0 — ещё и разрешение 1×, меньше частиц.
+// «Авто» понижает уровень, если игра идёт медленнее ~45 кадров/с; выбор игрока хранится в mi-gfx (auto|high|low), ?gfx=0|1|2 — для проверок.
+let GFX='auto';try{const v=localStorage.getItem('mi-gfx');if(v==='high'||v==='low')GFX=v}catch{}
+const weakDevice=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=2;
+let Q=GFX==='high'?2:GFX==='low'?0:weakDevice?1:2;
+if(qs.has('gfx'))Q=Math.max(0,Math.min(2,+qs.get('gfx')||0));
 const LAG=+qs.get('lag')||0;
 const LOSS=(+qs.get('loss')||0)/100; // ?loss=5 — имитация потери 5% пакетов позиций (только в тестовом режиме ?net=bc)
 let net=null,peer=null,hostCode=null,joinTimer=null;
@@ -1534,6 +1546,7 @@ $('bSwap').onclick=()=>{ptr.clear();syncTouch();touchHero=OTHER[touchHero]};
 for(const r of document.querySelectorAll('input[name=ctl]'))r.onchange=()=>setCtl(r.value);
 for(const r of document.querySelectorAll('input[name=rule]'))r.onchange=()=>{RULE=r.value;try{localStorage.setItem('mi-rule',RULE)}catch{}if(S.mode==='local'&&!S.started)S.respawn=RULE==='respawn'};
 setCtl(CTL);
+for(const r of document.querySelectorAll('input[name=gfx]')){r.checked=r.value===GFX;r.onchange=()=>{GFX=r.value;try{localStorage.setItem('mi-gfx',GFX)}catch{}setQ(GFX==='high'?2:GFX==='low'?0:weakDevice?1:2,'(настройки)')}}
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('lLink').textContent);toast('Ссылка скопирована')}catch{toast('Выделите ссылку и скопируйте вручную')}};
 $('bBack').onclick=toMenu;
 function openLog(tab){const o=$('ovLog');o.hidden=false;showTurnStatus();const ta=$('logText');ta.value=LOG.join('\n');ta.scrollTop=1e9;$('recInfo').textContent=recSummary();showTab(typeof tab==='string'?tab:'tbLog');$('bLogClose').focus()}
@@ -1623,8 +1636,11 @@ function sfx(k){
 // ================== Графика ==================
 const cv=$('c');let ctx=cv.getContext('2d');
 let DPR=1;
-function resize(){DPR=Math.min(2,window.devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR}
+function resize(){DPR=Q>0?Math.min(2,window.devicePixelRatio||1):1;cv.width=W*DPR;cv.height=H*DPR}
 resize();addEventListener('resize',resize);
+function setQ(q,why){if(q===Q)return;Q=q;resize();log('Графика: уровень',q,why||'')}
+const sh=(c,b)=>{if(Q>1){ctx.shadowColor=c;ctx.shadowBlur=b}}; // свечение только на полном качестве
+const cacheGrad=(map,key,mk)=>map[key]||(map[key]=mk());
 const hash=(a,b,c=0)=>{let h=(a*374761393+b*668265263+c*2147483647)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295};
 function mk(w,h){const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const x=c.getContext('2d');x.scale(2,2);return[c,x]}
 // фон
@@ -1640,8 +1656,17 @@ const [bgC,bg]=mk(W,H);
 // стены (рисуются поверх платформ — двери уезжают «в камень»)
 const [wallC,wl]=mk(W,H);
 const liquids=[];
+let wallVer=0;
+// слои нарисованы в 2×; если холст меньше, ужимаем их один раз, а не на каждом кадре
+const fitted=new Map();
+function fit(src,ver){
+  if(src.width===cv.width&&src.height===cv.height)return src;
+  let f=fitted.get(src);
+  if(!f||f.ver!==ver||f.c.width!==cv.width){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;c.getContext('2d').drawImage(src,0,0,c.width,c.height);fitted.set(src,f={c,ver})}
+  return f.c;
+}
 function buildStatic(){
-  wl.clearRect(0,0,W,H);liquids.length=0;
+  wallVer++;wl.clearRect(0,0,W,H);liquids.length=0;
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
     const ch=tileAt(c,r);if(!solidCh(ch))continue;
     const x=c*T,y=r*T;
@@ -1659,21 +1684,28 @@ const LIQ={L:['#ff4d0d','#ffb02e','#ff7a1a'],W:['#1f5fe0','#7fd0ff','#3b8cff'],A
 buildStatic();staticReady=true;
 
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+const liqGrad={};
 function drawLiquids(t){
-  for(const L of liquids){
-    const [deep,top,glow]=LIQ[L.ch],x=L.c*T,y=L.r*T;
-    const g=ctx.createLinearGradient(0,y,0,y+15);g.addColorStop(0,top);g.addColorStop(1,deep);
-    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x,y+15);
-    for(let i=0;i<=8;i++){const xx=x+i*4,w=Math.sin(t*.004+xx*.18+(L.ch==='A'?2:0))*1.6;ctx.lineTo(xx,y+2+w)}
-    ctx.lineTo(x+T,y+15);ctx.closePath();
-    ctx.shadowColor=glow;ctx.shadowBlur=14;ctx.fill();ctx.shadowBlur=0;
-    if(hash(L.c,L.r,Math.floor(t/300))>.7){ctx.fillStyle='rgba(255,255,255,.45)';ctx.beginPath();ctx.arc(x+6+hash(L.c,L.r,Math.floor(t/300)+1)*20,y+7,1.5,0,7);ctx.fill()}
+  // одна фигура и одна заливка на ряд бассейна одного вида: свечение считается один раз, а не на каждую клетку
+  const groups=new Map();
+  for(const L of liquids){const k=L.ch+L.r;let a=groups.get(k);if(!a)groups.set(k,a=[]);a.push(L)}
+  for(const arr of groups.values()){
+    const L0=arr[0],[deep,top,glow]=LIQ[L0.ch],y=L0.r*T;
+    const g=cacheGrad(liqGrad,L0.ch,()=>{const g=ctx.createLinearGradient(0,0,0,15);g.addColorStop(0,top);g.addColorStop(1,deep);return g});
+    ctx.save();ctx.translate(0,y);ctx.fillStyle=g;ctx.beginPath();
+    for(const L of arr){const x=L.c*T;ctx.moveTo(x,15);
+      for(let i=0;i<=8;i++){const xx=x+i*4,w=Math.sin(t*.004+xx*.18+(L.ch==='A'?2:0))*1.6;ctx.lineTo(xx,2+w)}
+      ctx.lineTo(x+T,15);ctx.closePath()}
+    sh(glow,14);ctx.fill();ctx.restore();
+    ctx.shadowBlur=0;
+    for(const L of arr){const q=Math.floor(t/300);
+      if(hash(L.c,L.r,q)>.7){ctx.fillStyle='rgba(255,255,255,.45)';ctx.beginPath();ctx.arc(L.c*T+6+hash(L.c,L.r,q+1)*20,y+7,1.5,0,7);ctx.fill()}}
   }
 }
 function drawPlat(p,t){
   const x=p.x,y=p.y;
   ctx.save();
-  if(p.moving){ctx.shadowColor=p.col;ctx.shadowBlur=16}
+  if(p.moving)sh(p.col,16)
   rr(x+1,y+1,p.w-2,p.h-2,5);ctx.fillStyle='#302a1d';ctx.fill();ctx.shadowBlur=0;
   ctx.lineWidth=2;ctx.strokeStyle=p.col;ctx.stroke();
   ctx.save();rr(x+3,y+3,p.w-6,p.h-6,3);ctx.clip();ctx.strokeStyle=p.col;ctx.globalAlpha=.3;ctx.lineWidth=5;
@@ -1687,7 +1719,7 @@ function drawPlat(p,t){
 function drawButton(b){
   const x=b.c*T+5,top=(b.r+1)*T,on=pressed[b.id];
   ctx.fillStyle='#1b170f';ctx.fillRect(x-3,top-4,28,4);
-  ctx.save();if(on){ctx.shadowColor=b.col;ctx.shadowBlur=12}
+  ctx.save();if(on)sh(b.col,12)
   ctx.fillStyle=b.col;rr(x,top-(on?5:9),22,on?3:6,2);ctx.fill();ctx.restore();
 }
 function drawLever(l){
@@ -1695,7 +1727,7 @@ function drawLever(l){
   ctx.save();ctx.strokeStyle='#8f8562';ctx.lineWidth=4;ctx.lineCap='round';
   const tx=cx+Math.sin(a)*22,ty=base-6-Math.cos(a)*22;
   ctx.beginPath();ctx.moveTo(cx,base-6);ctx.lineTo(tx,ty);ctx.stroke();
-  ctx.fillStyle=l.col;ctx.shadowColor=l.col;ctx.shadowBlur=on?14:4;ctx.beginPath();ctx.arc(tx,ty,5,0,7);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle=l.col;sh(l.col,on?14:4);ctx.beginPath();ctx.arc(tx,ty,5,0,7);ctx.fill();ctx.shadowBlur=0;
   ctx.fillStyle='#6d6346';ctx.beginPath();ctx.arc(cx,base,11,Math.PI,0);ctx.fill();
   ctx.fillStyle=l.col;ctx.fillRect(cx-6,base-3,12,2);
   ctx.restore();
@@ -1703,19 +1735,20 @@ function drawLever(l){
 function drawGem(g,t){
   if(S.gems.has(g.id))return;
   const cx=g.x+8,cy=g.y+8+Math.sin(t*.004+g.x)*2.2,m=g.type==='magma';
-  ctx.save();ctx.shadowColor=m?'#ff5a2a':'#55ccff';ctx.shadowBlur=10+Math.sin(t*.006+g.y)*4;
+  ctx.save();sh(m?'#ff5a2a':'#55ccff',10+Math.sin(t*.006+g.y)*4);
   ctx.fillStyle=m?'#ff4b2b':'#3fb9ff';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+8,cy-2);ctx.lineTo(cx,cy+9);ctx.lineTo(cx-8,cy-2);ctx.closePath();ctx.fill();ctx.shadowBlur=0;
   ctx.fillStyle=m?'#ffc29a':'#dff6ff';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+8,cy-2);ctx.lineTo(cx,cy-1);ctx.lineTo(cx-8,cy-2);ctx.closePath();ctx.globalAlpha=.7;ctx.fill();
   ctx.restore();
 }
+const exitGrad={};
 function drawExit(type,t,lit){
   const e=EXITS[type],m=type==='magma',col=m?'#ff7a2e':'#6fd6ff';
   ctx.save();
   rr(e.x,e.y,e.w,e.h+2,[12,12,2,2]);ctx.fillStyle='#4f4731';ctx.fill();
   rr(e.x+5,e.y+5,e.w-10,e.h-3,[9,9,0,0]);
-  const g=ctx.createLinearGradient(0,e.y,0,e.y+e.h);g.addColorStop(0,lit||S.won?col:'#120f09');g.addColorStop(1,'#0b0906');
+  const on=!!(lit||S.won),g=cacheGrad(exitGrad,type+on,()=>{const g=ctx.createLinearGradient(0,e.y,0,e.y+e.h);g.addColorStop(0,on?col:'#120f09');g.addColorStop(1,'#0b0906');return g});
   ctx.fillStyle=g;ctx.globalAlpha=1;ctx.fill();
-  ctx.strokeStyle=col;ctx.lineWidth=2;ctx.shadowColor=col;ctx.shadowBlur=lit?18:6+Math.sin(t*.004)*3;ctx.stroke();ctx.shadowBlur=0;
+  ctx.strokeStyle=col;ctx.lineWidth=2;sh(col,lit?18:6+Math.sin(t*.004)*3);ctx.stroke();ctx.shadowBlur=0;
   const cx=e.x+e.w/2,cy=e.y+20;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=2;
   if(m){ctx.beginPath();ctx.moveTo(cx,cy-8);ctx.quadraticCurveTo(cx+8,cy,cx+4,cy+7);ctx.quadraticCurveTo(cx,cy+3,cx-4,cy+7);ctx.quadraticCurveTo(cx-8,cy,cx,cy-8);ctx.fill()}
   else{for(let i=0;i<3;i++){const a=i*Math.PI/3;ctx.beginPath();ctx.moveTo(cx-Math.cos(a)*8,cy-Math.sin(a)*8);ctx.lineTo(cx+Math.cos(a)*8,cy+Math.sin(a)*8);ctx.stroke()}}
@@ -1762,20 +1795,22 @@ function remoteView(){ // интерполяция с отставанием ~10
   return v.p>=0?{...v,y:onPlatY(v)}:v;
 }
 function burst(x,y,type,n,sp){
+  if(Q<2)n=Math.ceil(n/2);if(particles.length>(Q?160:60))return;
   const cols=type==='magma'?['#ff7a2e','#ffcf5a','#ff3d1a']:['#bff3ff','#6fd6ff','#ffffff'];
   for(let i=0;i<n;i++){const a=Math.random()*7,s=Math.random()*sp+.5;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,g:.12,life:30+Math.random()*30,col:cols[i%3],r:1.5+Math.random()*2})}
 }
 function ambient(){
-  if(frameN%5)return;
+  if(frameN%(Q?5:15)||particles.length>(Q?160:60))return;
   const L=liquids[(Math.random()*liquids.length)|0];
   if(L&&L.ch==='L')particles.push({x:L.c*T+Math.random()*T,y:L.r*T,vx:(Math.random()-.5)*.3,vy:-.6-Math.random()*.6,g:-.002,life:50,col:'#ffa53a',r:1.3});
 }
 const remoteRender={walk:0,lastX:0};
+let hudAt=-10;
 function draw(t){
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.drawImage(bgC,0,0,W,H);
+  ctx.drawImage(fit(bgC,0),0,0,W,H);
   for(const p of S.plats.length?S.plats:PLATS)drawPlat(p,t);
-  ctx.drawImage(wallC,0,0,W,H);
+  ctx.drawImage(fit(wallC,wallVer),0,0,W,H);
   drawLiquids(t);
   for(const b of BUTTONS)drawButton(b);
   if(S.mode)for(const l of LEVERS)drawLever(l);
@@ -1803,7 +1838,7 @@ function draw(t){
   for(const p of particles){ctx.globalAlpha=Math.min(1,p.life/25);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}
   ctx.globalAlpha=1;
   if(S.dead){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H)}
-  if(frameN%10===0)updateHud();
+  if(Math.abs(frameN-hudAt)>=10){hudAt=frameN;updateHud()} // по счётчику тиков: кадры рисуются не на каждый тик
 }
 // ================== Запись игры и просмотр ==================
 // Кадр (20 в секунду): [t мс, попытка, Уголёк x,y,флаги, Льдинка x,y,флаги, ввод, напарник-сырой x,y,платформа,
@@ -2040,8 +2075,23 @@ function renderDbg(){
 }
 let acc=0,last=performance.now();
 function pump(now){if(now-NS.sec>=1000)dbgSecond(now);acc+=Math.min(250,now-last);last=now;while(acc>=1000/60){tick();acc-=1000/60}}
+// Рисуем не чаще ~60 раз в секунду (на экранах 120 Гц лишние кадры только греют телефон), под открытым меню — 20 раз,
+// Физика идёт своим шагом 60 Гц и от этого не зависит.
+let nextDraw=0,porAt=0,slowSum=0,slowN=0,slowFrom=0,prevFrame=0;
+function autoQ(now){ // средний кадр дольше 22 мс три секунды подряд — понижаем качество на ступень (обратно не поднимаем, чтобы не мигало)
+  const d=now-prevFrame;prevFrame=now;
+  if(GFX!=='auto'||qs.has('gfx')||Q===0||!S.mode||REPLAY||document.hidden||document.body.classList.contains('ov-open')||d>250){slowSum=slowN=0;slowFrom=now;return}
+  slowSum+=d;slowN++;
+  if(now-slowFrom<3000)return;
+  if(slowN>10&&slowSum/slowN>22)setQ(Q-1,`(кадр ${Math.round(slowSum/slowN)} мс)`);
+  slowSum=slowN=0;slowFrom=now;
+}
 function frame(now){
-  NS.fr++;pump(now);draw(now);if(!$('ovMenu').hidden||!$('ovOnline').hidden)drawPortraits(now);requestAnimationFrame(frame);
+  requestAnimationFrame(frame);
+  pump(now);autoQ(now);
+  const covered=document.body.classList.contains('ov-open');
+  if(now>=nextDraw-3){const step=covered?50:1000/60;nextDraw=Math.max(nextDraw+step,now);NS.fr++;draw(now)}
+  if(now-porAt>=30&&(!$('ovMenu').hidden||!$('ovOnline').hidden)){porAt=now;drawPortraits(now)}
 }
 requestAnimationFrame(frame);
 window.__g={S,PROG,tileAt,solidCh,KILLS,EXITS,pickLevel,openMap,loadLevel,toMap,get LV(){return LV},remote,keys,NS,REC,DiagPC,recExport,pack,unpack,get REPLAY(){return REPLAY},get net(){return net},get peer(){return peer},tick};
