@@ -1,4 +1,4 @@
-# Progress — 2026-12-26, build 2026-12-26.14
+# Progress — 2026-12-26, build 2026-12-26.15
 
 ## Done
 - Slopes and pushable blocks (branch `feat/slopes-blocks`, waiting for the user's ok before `dev`): map chars `/` (up to the right), `N` (down to the right), `X` (block). Heroes slide down unless running uphill. Blocks: whoever pushes drives it (positions in the `pos` packets), the host wins conflicts; a block that falls into liquid returns, and on levels with `keepBox` also when it drops off its tier. Ramps on levels 3, 5, 6, 9; block puzzle on level 3 (exits on a ledge). Bot passes all 10. Not tried by a human or on a phone.

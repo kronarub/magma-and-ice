@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.14';
+const BUILD='2026-12-26.15';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -981,7 +981,7 @@ function pushBox(b,dir,h){
   h.x=dir>0?b.x-h.w:b.x+b.w;h.vx=dir*PUSH;
   return true;
 }
-function resetBox(b){burst(b.x+b.w/2,b.y+b.h,'ice',8,2);Object.assign(b,mkBox({x:b.x0,y:b.y0}))}
+function resetBox(b){burst(b.x+b.w/2,b.y+b.h,'ice',8,2);Object.assign(b,mkBox({x:b.x0,y:b.y0}),{drive:b.drive})} // drive сохраняется: напарник тоже узнаёт о возврате
 function updateBoxes(){
   for(const b of S.boxes){
     if(b.drive>0)b.drive--;
