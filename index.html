@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.8';
+const BUILD='2026-12-28.9';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -841,6 +841,31 @@ const LEVELS=[
   {id:'d2',x:5*T,y:6*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['l1'],col:'#8fe388',kind:'door'},
  ],
  saws:[{bridge:true,x:13.5*T,hw:3.5*T,ox:10*T,y:10*T,a0:0,ha:5/7,max:5/7,hold:'f1'}]},
+{name:'Груз',open:true,map:[
+"##############################",
+"#............................#",
+"#................b...........#",
+"#............................#",
+"#..............######........#",
+"#............................#",
+"#............................#",
+"#............................#",
+"###..#######..################",
+"#.....................b......#",
+"#.........................MI.#",
+"#..............###############",
+"#r...........r.###############",
+"#..............###############",
+"#........12....###############",
+"##############################",
+],
+ levers:[{id:'f1',c:1,r:14,fuse:90,once:true,rope:[[48,478],[200,474],[330,440],[380,300],[416,200]]}],
+ buttons:[{id:'b1',c:7,r:14,col:GOLD},{id:'b2',c:19,r:3,col:PURPLE}],
+ plats:[
+  {id:'lift',x:3*T,y:15*T-16,w:2*T,h:16,dy:-6.5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
+  {id:'weight',x:12*T,y:8*T-48,w:2*T,h:48,dy:7*T,sp:5,trig:['f1'],col:'#c9a46a',kind:'weight'},
+  {id:'d1',x:2*T,y:9*T,w:T,h:6*T,dy:6*T,sp:5,trig:['b2','f1'],col:PURPLE,kind:'door'},
+ ]},
 ];
 const SOON=Math.max(0,10-LEVELS.length); // заглушки «скоро» на карте
 let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,SAWS,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
@@ -1713,7 +1738,7 @@ function recordWin(){
 let NETPROG=null; // у гостя на карте — прогресс хоста
 const progD=()=>S.mode==='guest'&&NETPROG?NETPROG:PROG.d;
 const isOpen=i=>i<LEVELS.length&&(i===0||!!LEVELS[i].open||!!progD()[i-1]||!!progD()[i]); // пройденный не запирается, даже если перед ним встал новый // open — уровень на пробу, открыт сразу
-const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[380,415],[525,450],[680,415]]; // змейка в два ряда, дальше третий
+const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[380,415],[525,450],[680,415],[745,500]]; // змейка в два ряда, дальше третий
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
@@ -2047,6 +2072,12 @@ function drawLiquids(t){
 }
 function drawPlat(p,t){
   const x=p.x,y=p.y;
+  if(p.kind==='weight'){ // груз на верёвке
+    ctx.save();if(Math.abs(y-(p.y0??y))<1){ctx.strokeStyle='#c9a46a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+p.w/2,T);ctx.lineTo(x+p.w/2,y);ctx.stroke()}
+    rr(x+1,y+1,p.w-2,p.h-2,8);ctx.fillStyle='#6f6a60';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#14110b';ctx.stroke();
+    ctx.fillStyle='#8d877a';ctx.fillRect(x+6,y+5,p.w-12,4);ctx.strokeStyle='#f2c94c';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+p.w/2,y+p.h/2+3,8,0,7);ctx.stroke();
+    ctx.restore();return;
+  }
   if(p.kind==='slab'){ // каменная плита; пока цела подпорка — под ней раскос
     if(Math.abs(y-(p.y0??y))<1){ctx.save();ctx.strokeStyle='#7a5430';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x+p.w+4,15*T);ctx.lineTo(x+p.w-44,y+p.h);ctx.stroke();ctx.restore()}
     ctx.save();rr(x+1,y,p.w-2,p.h,3);ctx.fillStyle='#8d877a';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#14110b';ctx.stroke();
