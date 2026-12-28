@@ -3,11 +3,10 @@
 // (они мерцают). Готовых точек у него нет: куда идти, он решает сам, пробуя ходы «в уме» на настоящей физике,
 // но только по клеткам, которые уже видел. Память не стирается при «Начать заново».
 (()=>{
-const COLS=30,ROWS=16,T=32,K=6,CAP=12000;
+const COLS=30,ROWS=16,T=32;
 const MEM={}; // по номеру уровня
-const I=(l,r,j)=>({l,r,j}),N=I(false,false,false),
-  MOVES=[N,I(true,false,false),I(false,true,false),I(true,false,true),I(false,true,true),I(false,false,true)];
-const NAMES=['magma','ice'],B=['x','y','vx','vy','onGround','slope','drive','fdx','fdy'],F=['x','y','vx','vy','onGround','alive','face','coyote','jumpBuf','prevJ','sq','atExit','walk','slope'];
+const I=(l,r,j)=>({l,r,j}),N=I(false,false,false);
+const NAMES=['magma','ice'],F=['x','y','vx','vy','onGround','alive','face','coyote','jumpBuf','prevJ','sq','atExit','walk','slope'];
 
 function create(A){ // A — доступ к игре
   const S=A.S,lv=A.lv(),mem=MEM[lv]||(MEM[lv]={been:{magma:new Set(),ice:new Set()},seen:new Uint8Array(COLS*ROWS),told:new Uint8Array(COLS*ROWS),tried:new Set(),wedged:new Set(),runs:0});
@@ -39,128 +38,165 @@ function create(A){ // A — доступ к игре
   const known=(c,r)=>{if(c<0||r<0||c>=COLS||r>=ROWS)return true;const i=r*COLS+c;return A.tileAt(c,r)==='i'?!!mem.told[i]:!!mem.seen[i]};
 
   // ---------- мысленная проба ходов
-  const save=()=>({h:H().map(h=>[...F.map(k=>h[k]),S.plats.indexOf(h.standOn),S.boxes.indexOf(h.standOn)]),
-    l:{...S.levers},g:[...S.gems],p:S.plats.map(p=>[p.y,p.fdy,p.moving]),b:S.boxes.map(b=>[...B.map(k=>b[k]),S.plats.indexOf(b.standOn)])});
+  // Ход — короткий манёвр из покоя (шаг, прыжок, прыжок с разбега) до остановки, на настоящей физике.
+  // Из ходов складывается карта «откуда куда можно попасть», только по увиденным клеткам.
+  const HF=[...F,'jumpBuf'];
+  const box=b=>({...b});
+  const save=()=>({h:H().map(h=>[...F.map(k=>h[k]),S.boxes.indexOf(h.standOn)]),g:[...S.gems],b:S.boxes.map(box)});
   function load(s){
-    H().forEach((h,i)=>{const o=s.h[i];F.forEach((k,j)=>h[k]=o[j]);h.standOn=o[F.length]>=0?S.plats[o[F.length]]:o[F.length+1]>=0?S.boxes[o[F.length+1]]:null});
-    Object.assign(S.levers,s.l);S.gems=new Set(s.g);S.plats.forEach((p,i)=>{[p.y,p.fdy,p.moving]=s.p[i]});
-    S.boxes.forEach((b,i)=>{const o=s.b[i];B.forEach((k,j)=>b[k]=o[j]);b.standOn=S.plats[o[B.length]]||null});
+    H().forEach((h,i)=>{const o=s.h[i];F.forEach((k,j)=>h[k]=o[j]);h.standOn=S.boxes[o[F.length]]||null});
+    S.gems=new Set(s.g);S.boxes.forEach((b,i)=>Object.assign(b,s.b[i]));
   }
-  function simFrame(who,inp){
-    A.updateButtons();A.updatePlats();A.updateBoxes();
-    for(let i=0;i<2;i++){
-      const h=S.heroes[NAMES[i]];
-      if(i!==who&&h.onGround&&!h.vx&&!h.standOn)continue; /* стоящий напарник не меняется */
-     A.stepHero(h,i===who?inp:N);A.leverInteract(h);A.gemCheck(h);
-      if(A.hazardAt(h))return false;
-      h.atExit=A.exitCheck(h);
-    }
-    return true;
-  }
+  const hidden=(c,r)=>!known(c,r);
   const visible=h=>{ // в невиданное не суёмся
-    for(let r=Math.floor(h.y/T);r<=Math.floor((h.y+h.h+1)/T);r++)for(let c=Math.floor(h.x/T);c<=Math.floor((h.x+h.w-1)/T);c++)if(!known(c,r))return false;
+    for(let r=Math.floor(h.y/T);r<=Math.floor((h.y+h.h+1)/T);r++)for(let c=Math.floor(h.x/T);c<=Math.floor((h.x+h.w-1)/T);c++)if(hidden(c,r))return false;
     return true;
   };
-  const resting=h=>h.onGround&&Math.abs(h.vx)<.3;
-  function reveals(h){ // сколько нового покажет этот герой, если встанет здесь; рядом с несобранным самоцветом ценнее
-    const R=(h.type==='magma'?4.6:1.5)*T*.92,x=h.x+h.w/2,y=h.y+h.h/2;let n=0;
-    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(!mem.seen[r*COLS+c]&&A.tileAt(c,r)!=='i'&&Math.hypot(c*T+16-x,r*T+16-y)<R)n+=gemsLeft().some(g=>Math.hypot(c*T-g.x,r*T-g.y)<T*5)?3:1;
+  const resting=h=>h.onGround&&Math.abs(h.vx)<.05;
+  const cellKey=h=>Math.floor((h.x+h.w/2)/T)+','+Math.round((h.y+h.h)/T);
+  // ход: [разбег, удержание прыжка, задержка до поворота, сколько держать сторону, сторона]
+  const MACROS=[];
+  for(const d of [-1,1]){
+    for(const n of [2,5,9])MACROS.push({d,walk:n});
+    for(const run of [0,10])for(const air of [12,20,28,60])MACROS.push({d,run,hold:24,wait:0,air});
+    for(const wait of [11])MACROS.push({d,run:0,hold:24,wait,air:60});
+    MACROS.push({d,run:0,hold:7,wait:0,air:60});
+  }
+  MACROS.push({d:0,run:0,hold:24,wait:0,air:0});
+  function input(m,f){ // что нажато на кадре f этого хода
+    if(m.walk)return f<m.walk?I(m.d<0,m.d>0,false):N;
+    const t=f-m.run;if(t<0)return I(m.d<0,m.d>0,false);
+    const side=t>=m.wait&&t<m.wait+m.air;
+    return I(side&&m.d<0,side&&m.d>0,t<m.hold);
+  }
+  // проиграть ход героем who; вернуть число кадров или 0, если так нельзя (гибель, темнота, задел блок)
+  function play(who,m){
+    const h=S.heroes[NAMES[who]],bx=S.boxes.map(b=>b.x);
+    for(let f=0;f<150;f++){
+      A.stepHero(h,input(m,f));A.gemCheck(h);
+      if(A.hazardAt(h)||!visible(h)||S.boxes.some((b,i)=>b.x!==bx[i]))return 0;
+      if(f>=(m.walk||m.run+2)&&resting(h)&&!h.prevJ)return f+1;
+    }
+    return 0;
+  }
+  // все места, куда герой может дойти из положения start (Дейкстра по кадрам)
+  function*explore(who,start){
+    load(start);
+    const type=NAMES[who],h=S.heroes[type],nodes=new Map(),gemAt={},heap=[];
+    const push=n=>{let i=heap.push(n)-1;while(i){const p=(i-1)>>1;if(heap[p].t<=n.t)break;heap[i]=heap[p];i=p}heap[i]=n};
+    const pop=()=>{const top=heap[0],n=heap.pop();if(heap.length){let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1].t<heap[c].t)c++;if(heap[c].t>=n.t)break;heap[i]=heap[c];i=c}heap[i]=n}return top};
+    const keyOf=()=>(h.x>>3)+','+Math.round(h.y);
+    const snap=()=>[...F.map(k=>h[k]),S.boxes.indexOf(h.standOn)];
+    const put=o=>{F.forEach((k,j)=>h[k]=o[j]);h.standOn=S.boxes[o[F.length]]||null};
+    push({t:0,s:snap(),prev:null,at:cellKey(h),x:h.x,y:h.y,exit:h.atExit});
+    const done=new Set(),out=[];
+    while(heap.length){
+      const node=pop();put(node.s);const k=keyOf();if(done.has(k))continue;done.add(k);out.push(node);nodes.set(k,node);
+      for(const m of MACROS){
+        put(node.s);S.gems=new Set(start.g);h.prevJ=false;h.jumpBuf=0;
+        const frames=play(who,m);
+        if(!frames){S.boxes.forEach((b,i)=>Object.assign(b,start.b[i]));continue}
+        const child={t:node.t+frames,s:null,prev:node,m,n:frames,at:cellKey(h),x:h.x,y:h.y,exit:A.exitCheck(h)};
+        for(const id of S.gems)if(!start.g.includes(id)&&(!gemAt[id]||child.t<gemAt[id].t))gemAt[id]=child;
+        if(!done.has(keyOf())){child.s=snap();push(child)}
+      }
+      A.particles.length=0;
+      if(performance.now()>until){load(real);yield;load(start)}
+    }
+    load(start);
+    return{nodes:out,gemAt};
+  }
+  const framesOf=node=>{const p=[];for(;node.prev;node=node.prev)p.push(node);const out=[];
+    for(const n of p.reverse()){out.push(N);for(let f=0;f<n.n;f++)out.push(input(n.m,f))}return out};
+  const gemsLeft=()=>A.gems().filter(g=>!S.gems.has(g.id));
+  const seenGems=()=>gemsLeft(); // самоцветы мерцают в темноте, их видно всегда
+  function reveals(type,node){
+    const R=(type==='magma'?4.6:1.5)*T*.9,x=node.x+11,y=node.y+14;let n=0;
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(!mem.seen[r*COLS+c]&&A.tileAt(c,r)!=='i'&&Math.hypot(c*T+16-x,r*T+16-y)<R)n++;
     return n;
   }
-  // один герой перебирает ходы; visit(h) вызывается для каждого нового положения
-  function*search(who,start,visit,cap=CAP){ // генератор: думаем порциями, чтобы игра не замирала
-    const seen=new Set();let front=[{s:start,prev:null,d:0}],n=0;
-    while(front.length&&n<cap){
-      const next=[];
-      for(const node of front){
-        for(const m of MOVES){
-          load(node.s);let ok=true;
-          const h=S.heroes[NAMES[who]];
-          for(let f=0;f<K&&ok;f++)ok=simFrame(who,m)&&visible(h);
-          A.particles.length=0;
-          if(!ok)continue;
-          let key=(h.x>>3)+','+(h.y>>3)+','+Math.round(h.vx/2)+','+Math.round(h.vy/4)+(h.onGround?'g':'')+(h.prevJ?'j':'')+(resting(h)?'s':'');
-          for(const b of S.boxes)key+=';'+(b.x>>3)+','+(b.y>>3);
-          key+=S.gems.size;
-          if(seen.has(key))continue;seen.add(key);n++;
-          const child={s:save(),prev:node,m,d:node.d+1};next.push(child);
-          if(visit(h,child)===true)return child;
+  const topOf=ex=>Math.min(...ex.nodes.map(n=>n.y));
+
+  // толкнуть блок: подойти сбоку и идти в него; варианты — где остановиться
+  function*pushes(who,start,ex){
+    const out=[];
+    for(const b0 of start.b){
+      const bi=start.b.indexOf(b0);
+      if(hidden(Math.floor((b0.x+15)/T),Math.floor((b0.y+15)/T)))continue; // блока ещё не видели
+      for(const d of [-1,1]){
+        // место сбоку от блока на том же полу
+        const at=ex.nodes.filter(n=>Math.abs(n.y+28-(b0.y+b0.h))<6&&(d>0?n.x+22<=b0.x+1:n.x>=b0.x+b0.w-1))
+          .sort((p,q)=>Math.abs(p.x-b0.x)-Math.abs(q.x-b0.x))[0];
+        if(!at||Math.abs(at.x-b0.x)>T*3)continue;
+        load(start);const h=S.heroes[NAMES[who]];if(at.s){F.forEach((k,j)=>h[k]=at.s[j]);h.standOn=null}
+        const lead=framesOf(at);const b=S.boxes[bi];let last=b.x,still=0,list=[];
+        for(let f=0;f<320&&still<20;f++){
+          const inp=I(d<0,d>0,false);
+          A.updateBoxes();A.stepHero(h,inp);A.gemCheck(h);
+          if(A.hazardAt(h)||!visible(h)||Math.abs(b.y-b0.y)>2)break;
+          still=b.x===last?still+1:0;last=b.x;
+          if(f%10===9&&Math.abs(b.x-b0.x)>12)list.push({frames:f+1,x:b.x});
         }
-        if(performance.now()>until){load(real);yield;} // мир возвращаем как был и отдаём кадр
+        for(const v of list){
+          if(mem.wedged.has(Math.round(v.x/16)))continue;
+          // повторяем толчок до этой точки и запоминаем, что получилось
+          load(start);if(at.s){F.forEach((k,j)=>h[k]=at.s[j]);h.standOn=null}
+          for(let f=0;f<v.frames;f++){A.updateBoxes();A.stepHero(h,I(d<0,d>0,false));A.gemCheck(h)}
+          for(let f=0;f<30&&!(resting(h)&&S.boxes[bi].drive<=0);f++){A.updateBoxes();A.stepHero(h,N)}
+          const inputs=[...lead,N];for(let f=0;f<v.frames;f++)inputs.push(I(d<0,d>0,false));
+          out.push({who,state:save(),inputs,x:S.boxes[bi].x});
+        }
+        load(start);
       }
-      front=next;
     }
-    return null;
+    return out;
   }
-  const pathOf=node=>{const p=[];for(;node.prev;node=node.prev)p.push(node.m);return p.reverse()};
-  // что полезного можно сделать этим героем из положения start
-  const cellKey=h=>Math.floor((h.x+h.w/2)/T)+','+Math.round((h.y+h.h)/T);
-  function*options(who,start,cap){
-    const type=NAMES[who],got={reach:new Set()},had=new Set(start.g);
-    const aims=()=>{const g=A.gems().filter(g=>g.type===type&&!start.g.includes(g.id)).map(g=>[g.x+8,g.y+8]);
-      if(!g.length){const e=A.exits()[type];g.push([e.x+e.w/2,e.y+e.h/2])}return g};
-    const to=aims(),dist=(x,y)=>Math.min(...to.map(([a,b])=>Math.abs(x-a)+2*Math.abs(y-b)));
-    const from=dist(start.h[who][0]+11,start.h[who][1]+14);
-    yield*search(who,start,(h,node)=>{
-      if(resting(h)){
-        {const d=dist(h.x+11,h.y+14);if(d<from-T*1.5&&!mem.been[type].has(cellKey(h))&&(!got.toward||d<got.toward.d))got.toward={node,d,gain:from-d}}
-        const at=cellKey(h);got.reach.add(at);
-        if(!mem.been[type].has(at)){const score=(ROWS*T-h.y)-node.d*2;if(!got.fresh||score>got.fresh.score)got.fresh={node,score}} // где ещё не стоял, повыше
-        if(!got.gem&&[...S.gems].some(id=>!had.has(id)))got.gem=node;
-        if(h.atExit&&!got.exit)got.exit=node;
-        if(dark){const n=reveals(h);if(n>2){const score=n/(node.d+12);if(!got.look||score>got.look.score)got.look={node,score}}}
-        const p=S.heroes[NAMES[1-who]],d=Math.abs(h.x-p.x)+2*Math.abs(h.y-p.y); // подойти к напарнику
-        if(d<(got.near?got.near.d:Math.abs(start.h[who][0]-p.x)+2*Math.abs(start.h[who][1]-p.y)-T*2))got.near={node,d};
-      }
-      return !!got.gem;
-    },cap);
-    return got;
-  }
-  const gemsLeft=()=>A.gems().filter(g=>!S.gems.has(g.id));
-  // не получается: пробуем подвинуть блок и смотрим, что это откроет
-  const top=set=>Math.min(99,...[...set].map(c=>+c.split(',')[1])); // самый высокий ряд, куда можно встать
-  function*tryBox(who,start,base){
-    if(!start.b.length)return null;
-    const spots=new Map();
-    yield*search(who,start,(h,node)=>{
-      if(!resting(h))return;
-      const x=Math.round(S.boxes[0].x/16);
-      if(Math.abs(S.boxes[0].x-start.b[0][0])>12&&!spots.has(x)&&![x-1,x,x+1].some(v=>mem.wedged.has(v)))spots.set(x,node);
-    });
-    // сначала туда, где рядом увиденная ступень или несобранный самоцвет
-    const want=[...gemsLeft().map(g=>g.x),...Array.from(mem.told,(v,i)=>v?(i%COLS)*T:null).filter(v=>v!=null)];
-    const near=x=>Math.min(9999,...want.map(w=>Math.abs(w-x*16-40)));
-    const order=[...spots].sort((a,b)=>near(a[0])-near(b[0]));
-    for(const[x,node]of order){
-      const key=who+':'+x+':'+S.gems.size+':'+base.size;
-      if(mem.tried.has(key))continue;
-      for(const other of [who,1-who]){
-        const o=yield*options(other,node.s,6000);
-        if(o.gem||top(o.reach)<top(base))return{who,path:pathOf(node),text:'Подвину блок, так выше залезу'};
-      }
-      mem.tried.add(key);
-    }
-    return null;
-  }
+
   function*think(){
-    const start=save(),left=gemsLeft();
-    const own=who=>left.some(g=>g.type===NAMES[who]);
-    const opt=[yield*options(0,start),yield*options(1,start)];
-    let res=null;
-    if(!left.length){const H1=H();for(const w of [0,1])if(!res&&!H1[w].atExit&&opt[w].exit)res={who:w,path:pathOf(opt[w].exit),text:'Всё собрано, к выходу'}}
-    for(const w of [0,1])if(!res&&opt[w].gem)res={who:w,path:pathOf(opt[w].gem),text:'Вижу самоцвет, иду'};
-    if(!res){const w=[0,1].filter(w=>opt[w].toward).sort((a,b)=>opt[b].toward.gain-opt[a].toward.gain)[0];
-      if(w!=null)res={who:w,path:pathOf(opt[w].toward.node),text:left.length?'Вон блестит, подберусь ближе':'Подхожу к двери'}}
-    if(!res){ // разведка: тот, у кого выгода больше
-      const w=[0,1].filter(w=>opt[w].look).sort((a,b)=>opt[b].look.score-opt[a].look.score)[0];
-      if(w!=null)res={who:w,path:pathOf(opt[w].look.node),text:'Посмотрю, что там'};
-    }
-    if(!res){const base=new Set([...opt[0].reach,...opt[1].reach]);for(const w of [0,1]){res=yield*tryBox(w,start,base);if(res)break}}
-    if(!res){const w=[0,1].filter(w=>opt[w].fresh).sort((a,b)=>opt[b].fresh.score-opt[a].fresh.score)[0];
-      if(w!=null)res={who:w,path:pathOf(opt[w].fresh.node),text:'Тут я ещё не был'+(w?'а':'')}}
-    if(!res)for(const w of [1,0])if(!res&&opt[w].near)res={who:w,path:pathOf(opt[w].near.node),text:'Иду к тебе'};
+    const start=save(),left=seenGems();
+    const ex=[yield*explore(0,start),yield*explore(1,start)];
     load(start);
-    return res;
+    const go=(w,node,text)=>({who:w,inputs:framesOf(node),text});
+    // 1. самоцвет, до которого есть путь
+    let best=null;
+    for(const w of [0,1])for(const g of left)if(g.type===NAMES[w]){const n=ex[w].gemAt[g.id];if(n&&(!best||n.t<best.n.t))best={w,n}}
+    if(best)return go(best.w,best.n,'Вижу самоцвет, иду');
+    // 2. всё собрано: к дверям
+    const exitNode=w=>ex[w].nodes.find(n=>n.exit);
+    const H2=H();
+    if(!left.length)for(const w of [0,1])if(!H2[w].atExit&&exitNode(w))return go(w,exitNode(w),'Всё собрано, к выходу');
+    // 3. посветить туда, где ещё не видно
+    if(dark){
+      let look=null;
+      for(const w of [0,1])for(const n of ex[w].nodes){const v=reveals(NAMES[w],n);if(v>3){const score=v/(n.t+60);if(!look||score>look.score)look={w,n,score}}}
+      if(look)return go(look.w,look.n,'Посмотрю, что там');
+    }
+    // 4. подвинуть блок так, чтобы открылось новое
+    const base={top:Math.min(topOf(ex[0]),topOf(ex[1])),gems:new Set([...Object.keys(ex[0].gemAt),...Object.keys(ex[1].gemAt)]),
+      exit:[!!exitNode(0),!!exitNode(1)]};
+    const want=[...left.map(g=>[g.x,g.y])];
+    for(let i=0;i<mem.told.length;i++)if(mem.told[i])want.push([(i%COLS)*T,Math.floor(i/COLS)*T]);
+    let cands=[];
+    for(const w of [0,1])cands.push(...yield*pushes(w,start,ex[w]));
+    const near=x=>Math.min(9999,...want.filter(p=>p[1]<start.b[0].y+8).map(p=>Math.abs(p[0]+16-x-15)+Math.abs(p[1]-start.b[0].y)*.5));
+    cands.sort((a,b)=>near(a.x)-near(b.x));
+    const tried=new Set();
+    for(const c of cands){
+      const slot=Math.round(c.x/24);if(tried.has(slot))continue;tried.add(slot);if(tried.size>8)break;
+      for(const w of [c.who,1-c.who]){
+        const e=yield*explore(w,c.state);
+        const gem=Object.keys(e.gemAt).some(id=>!base.gems.has(id)&&left.some(g=>g.id===id&&g.type===NAMES[w]));
+        const exit=!left.length&&!base.exit[w]&&e.nodes.some(n=>n.exit);
+        if(gem||exit||topOf(e)<base.top-8){load(start);return{who:c.who,inputs:c.inputs,text:'Подвину блок, так залезу выше'}}
+      }
+    }
+    load(start);
+    // 5. ещё не был там / 6. подойти ближе к цели / 7. к выходу
+    let fresh=null;
+    for(const w of [0,1])for(const n of ex[w].nodes)if(!mem.been[NAMES[w]].has(n.at)){const score=(ROWS*T-n.y)-n.t*.3;if(!fresh||score>fresh.score)fresh={w,n,score}}
+    if(fresh)return go(fresh.w,fresh.n,'Тут ещё не были');
+    for(const w of [0,1])if(!H2[w].atExit&&exitNode(w))return go(w,exitNode(w),'Не достать… идём к выходу');
+    return null;
   }
 
   return{
@@ -174,7 +210,7 @@ function create(A){ // A — доступ к игре
       if(frame<50||done)return inp;
       if(!plan.length){
         if(waited>0){waited--;return inp}
-        if(!task&&!H().every(resting)){return inp}
+        if(!task&&!H().every(h=>h.onGround&&Math.abs(h.vx)<.05)){return inp}
         if(!task){look();real=save();task=think()}
         until=performance.now()+9;
         const step=task.next();
@@ -190,8 +226,8 @@ function create(A){ // A — доступ к игре
           waited=120;return inp;
         }
         if(r.text!==goalText){goalText=r.text;if(!say||frame>say.until-60)talk(NAMES[r.who],r.text)}
-        for(const m of r.path)for(let f=0;f<K;f++)plan.push([NAMES[r.who],m]);
-        acted+=r.path.length*K;
+        for(const m of r.inputs)plan.push([NAMES[r.who],m]);
+        acted+=r.inputs.length;
         for(let f=0;f<8;f++)plan.push([NAMES[r.who],N]); // встать и оглядеться
       }
       const [who,m]=plan.shift();inp[who]=m;
