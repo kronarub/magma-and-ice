@@ -1738,7 +1738,7 @@ function recordWin(){
 let NETPROG=null; // у гостя на карте — прогресс хоста
 const progD=()=>S.mode==='guest'&&NETPROG?NETPROG:PROG.d;
 const isOpen=i=>i<LEVELS.length&&(i===0||!!LEVELS[i].open||!!progD()[i-1]||!!progD()[i]); // пройденный не запирается, даже если перед ним встал новый // open — уровень на пробу, открыт сразу
-const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[380,415],[525,450],[680,415],[745,500]]; // змейка в два ряда, дальше третий
+const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[355,420],[475,450],[600,420],[725,450]]; // змейка в два ряда, дальше третий
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
