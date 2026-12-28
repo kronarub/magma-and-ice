@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.4';
+const BUILD='2026-12-28.5';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -745,11 +745,33 @@ const LEVELS=[
   {id:'d3',x:16*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['l2'],col:'#8fe388',kind:'door'},
   {id:'seal',x:3*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['s1'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
+{name:'Качели',open:true,map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#.....................r......#",
+"#.....................b...MI.#",
+"#.......................####.#",
+"#............................#",
+"#............................#",
+"#...........b................#",
+"#............................#",
+"#.............################",
+"#.............################",
+"#.........r...################",
+"#.............################",
+"#12.X.........################",
+"#############A################",
+],
+ levers:[{id:'l1',c:25,r:4,dir:1,col:GOLD,once:true}],
+ buttons:[],
+ plats:[{id:'lift',x:28*T,y:10*T-16,w:T,h:16,dy:-4.5*T,sp:2,trig:['l1'],col:GOLD,kind:'lift'}],
+ saws:[{x:10*T,y:15*T-48,hw:3*T,a0:-.5,max:.5,stop:52},{x:20*T,y:10*T-48,hw:3*T,a0:-.5,max:.5,stop:52}]},
 ];
-const SOON=10-LEVELS.length; // заглушки «скоро» на карте
-let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
+const SOON=Math.max(0,10-LEVELS.length); // заглушки «скоро» на карте
+let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,SAWS,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
 function loadLevel(i){
-  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;DARK=!!L.dark;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;
+  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;DARK=!!L.dark;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;SAWS=L.saws||[];
   tiles=MAP.map(r=>r.split(''));BOXES=[];GEMS=[];EXITS={};STARTS={};
   tiles.forEach((row,r)=>row.forEach((ch,c)=>{
     if(ch==='r'||ch==='b'){GEMS.push({id:c+'_'+r,type:ch==='r'?'magma':'ice',x:c*T+8,y:r*T+8,w:16,h:16});row[c]='.'}
@@ -773,7 +795,7 @@ const OTHER={magma:'ice',ice:'magma'};
 
 // ================== Состояние ==================
 // mode: 'local' | 'host' | 'guest'. Хост выбирает героя (S.me), гостю достаётся второй.
-const S={mode:null,me:null,ep:0,heroes:{},levers:{},gems:new Set(),plats:[],boxes:[],time:0,won:false,dead:null,deadT:0,started:false};
+const S={mode:null,me:null,ep:0,heroes:{},levers:{},gems:new Set(),plats:[],boxes:[],saws:[],time:0,won:false,dead:null,deadT:0,started:false};
 let pendingLever={};        // предсказанные гостем переключения рычагов
 let dirty=false,frameN=0,seq=0;
 const remote={buf:[],last:null,seq:-1,hidden:false,rtt:null,off:null}; // off — оценка смещения часов напарника (мин. задержка)
@@ -781,14 +803,15 @@ const particles=[];
 let paused=false;const deadCause={};
 let RULE='restart';try{if(localStorage.getItem('mi-rule')==='respawn')RULE='respawn'}catch{} // если герой погиб: уровень заново или возрождение у старта // пауза: локально мир стоит, по сети только свой ввод выключен
 // drive — сколько кадров блок ведём мы и шлём напарнику; ext — сколько кадров берём его положение у напарника
-function mkBox(b){return{box:true,x:b.x,y:b.y,w:BOX_S,h:BOX_S,x0:b.x,y0:b.y,px:b.x,py:b.y,sx:b.x,sy:b.y,tx:b.x,ty:b.y,vx:0,vy:0,fdx:0,fdy:0,onGround:false,standOn:null,slope:0,drive:0,ext:0}}
-function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,slope:0,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
+function mkBox(b){return{box:true,x:b.x,y:b.y,w:BOX_S,h:BOX_S,x0:b.x,y0:b.y,px:b.x,py:b.y,sx:b.x,sy:b.y,tx:b.x,ty:b.y,vx:0,vy:0,fdx:0,fdy:0,onGround:false,standOn:null,slope:0,saw:null,drive:0,ext:0}}
+function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,slope:0,saw:null,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
 function resetLevel(){
   S.heroes={magma:mkHero('magma'),ice:mkHero('ice')};
   S.levers=Object.fromEntries(LEVERS.map(l=>[l.id,false]));
   S.gems=new Set();
   S.plats=PLATS.map(p=>({...p,x0:p.x,y0:p.y,fdy:0,corr:0,moving:false}));
   S.boxes=BOXES.map(mkBox);
+  S.saws=SAWS.map((w,i)=>({...w,i,a:w.a0}));
   S.time=0;S.won=false;S.dead=null;S.deadT=0;S.deaths=0;S.rip=null;if(S.mode!=='guest')S.respawn=RULE==='respawn';for(const k in deadCause)delete deadCause[k];
   pendingLever={};remote.buf=[];remote.last=null;remote.seq=-1;
   particles.length=0;$('ovEnd').hidden=true;
@@ -847,9 +870,11 @@ function demoWalk(t,tx,row,how,at){ // how: 'push' — толкать блок, 
   const ac=Math.floor((cx+dir*20)/T),ac2=Math.floor((cx+dir*8)/T);
   let jump=false;
   const ramp=h.slope||[[ac,fr-1],[ac,fr],[ac2,fr]].some(([c,r])=>SLOPE[tileAt(c,r)]);
-  if(h.onGround&&!ramp){ // стена или ступень впереди, обрыв, смертельный пол
+  const board=(c,r)=>S.saws.some(w=>{const x=c*T+16;if(Math.abs(x-w.x)>w.hw+8)return false;const y=sawY(w,x);return y>r*T-16&&y<=r*T+T}); // доска качелей под ногами
+  if(h.onGround&&h.saw!=null){const far=Math.floor((cx+dir*48)/T);if(tileAt(ac,fr-1)==='#'||(row!=null&&row<fr&&(tileAt(ac,fr-2)==='#'||tileAt(far,fr-1)==='#'||tileAt(far,fr-2)==='#')))jump=true}
+  else if(h.onGround&&!ramp){ // стена или ступень впереди, обрыв, смертельный пол
     if(solid(ac,fr-1)||(row!=null&&row<fr&&solid(ac,fr-2)&&!solid(ac,fr-3)))jump=true;
-    if(!(solid(ac,fr)&&!bad(ac,fr))&&!solid(ac2,fr)&&!(row!=null&&row>fr))jump=true;
+    if(!(solid(ac,fr)&&!bad(ac,fr))&&!solid(ac2,fr)&&!board(ac,fr)&&!(row!=null&&row>fr))jump=true;
     if(bad(ac,fr))jump=true;
   }
   inp.j=jump||(how==='jump'&&h.onGround&&!h.prevJ&&cx<at*T)||(!h.onGround&&h.vy<0);
@@ -932,6 +957,26 @@ function slopeUnder(b,reach){
 }
 // Пока середина тела на склоне, уступ чуть выше поверхности (край пола наверху склона) не мешает
 const ledge=(b,sl,s)=>sl&&s.y>=sl.y-b.w/2-5&&!s.box;
+// ---- Качели: доска на опоре. a — наклон (плюс — правый конец ниже); сквозь доску можно пройти и запрыгнуть снизу
+const sawY=(w,x)=>w.y+(x-w.x)*w.a,SAWV=.02,SAWDEAD=20; // SAWDEAD — перевес, меньше которого доска держится как есть
+function updateSaws(){
+  const hs=heroRects();
+  for(const w of S.saws){
+    const on=r=>{const cx=r.x+r.w/2;return Math.abs(cx-w.x)<=w.hw&&Math.abs(r.y+r.h-sawY(w,cx))<5};
+    const bx=S.boxes.filter(on),hr=hs.filter(h=>on(h)||bx.some(b=>h.x<b.x+b.w&&h.x+h.w>b.x&&Math.abs(h.y+h.h-b.y)<4));
+    let t=0;for(const b of bx)t+=2*(b.x+b.w/2-w.x);for(const h of hr)t+=h.x+h.w/2-w.x; // блок вдвое тяжелее героя
+    if(t>SAWDEAD)w.a=approach(w.a,w.max,SAWV);else if(t<-SAWDEAD)w.a=approach(w.a,-w.max,SAWV);
+    else if(!bx.length&&!hr.length)w.a=approach(w.a,w.a0,SAWV); // пустая доска возвращается
+  }
+}
+function sawLand(b,py,was,ground){ // ground: шли по полу — на низкий край доски заходим как на ступеньку
+  const cx=b.x+b.w/2,feet=b.y+b.h;
+  for(const w of S.saws){
+    if(Math.abs(cx-w.x)>w.hw)continue;
+    const y=sawY(w,cx),on=was===w.i;
+    if(feet>=y-(on?6:0)&&py+b.h<=y+(on?10:ground&&!b.box?13:3)){b.y=y-b.h;b.vy=0;b.onGround=true;b.standOn=null;b.slope=0;b.saw=w.i;return}
+  }
+}
 function moveX(b,onHit){
   const px=b.x;b.x+=b.vx;
   if(!b.vx)return;
@@ -947,10 +992,12 @@ function moveX(b,onHit){
   if(dir>0?px+b.w<=wall+.001&&b.x+b.w>wall:px>=wall-.001&&b.x<wall)
     for(let r=Math.floor(b.y/T);r<=Math.floor((b.y+b.h-.001)/T);r++)
       if(SLOPE[tileAt(c,r)]===dir&&b.y+b.h>r*T+17){b.x=dir>0?wall-b.w:wall;b.vx=0}
+  if(b.box&&b.saw!=null){const w=S.saws[b.saw],m=w.x-w.stop-b.w/2;if(b.x>m&&px<=m+1){b.x=m;b.vx=0}} // упор: блок не прокатить за опору
 }
 function moveY(b){
   const py=b.y,was=b.onGround,wasSlope=b.slope,reach=was&&b.vy>=0?Math.abs(b.vx)+4:0;
-  b.y+=b.vy;b.onGround=false;b.standOn=null;b.slope=0;
+  const wasSaw=b.saw;
+  b.y+=b.vy;b.onGround=false;b.standOn=null;b.slope=0;b.saw=null;
   if(b.vy<0){const r=Math.floor(b.y/T); // снизу склон плоский, как обычный блок
     for(let c=Math.floor(b.x/T);c<=Math.floor((b.x+b.w-.001)/T);c++)if(SLOPE[tileAt(c,r)]&&py>=(r+1)*T-.01){b.y=(r+1)*T;b.vy=0}}
   const sl=slopeUnder(b,reach);
@@ -966,6 +1013,7 @@ function moveY(b){
     const probe={x:b.x,y:b.y+reach,w:b.w,h:b.h},f=solidsAround(probe).find(s=>s!==b&&overlap(probe,s)&&s.y>=b.y+b.h-.01);
     if(f){b.y=f.y-b.h;b.onGround=true;b.vy=0;if(f.trig||f.box)b.standOn=f}
   }
+  if(b.vy>=0)sawLand(b,py,wasSaw,was);
 }
 // ---- Блоки. Обычно их считает каждый сам, а хост поправляет гостя. Кто толкает, тот и ведёт блок (хост главнее).
 const driveFrames=()=>45+Math.round((remote.rtt||0)/16.7);
@@ -1076,7 +1124,7 @@ function tick(){
   if(!S.mode)return;
   if(paused&&S.mode==='local')return;
   if(DEMO&&!S.won&&!S.dead)demoStep();
-  updateButtons();updatePlats();updateBoxes();
+  updateButtons();updateSaws();updatePlats();updateBoxes();
   const frozen=S.won||!!S.dead;
   for(const t of localTypes()){
     const h=S.heroes[t];
@@ -1343,7 +1391,7 @@ function bcNet(code){
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
-function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>platOn(p)?1:0),bx:S.boxes.map(b=>[r1(b.x),r1(b.y)]),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
+function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>platOn(p)?1:0),bx:S.boxes.map(b=>[r1(b.x),r1(b.y)]),sw:S.saws.length?S.saws.map(w=>Math.round(w.a*1000)/1000):undefined,tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
 function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
 // ---- Быстрый канал: позиции и пинг идут по ненадёжному неупорядоченному каналу (как UDP).
 // Потерянный пакет не держит очередь: следующий пакет несёт 3 последние позиции и закрывает дыру.
@@ -1426,6 +1474,7 @@ function onSnapshot(st){ // гость принимает авторитетны
   S.plats.forEach((p,i)=>{const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
   (st.bx||[]).forEach(([x,y],i)=>{const b=S.boxes[i];if(!b||b.drive>0||b.ext>0)return;
     const dx=x-b.x,dy=y-b.y;if(Math.abs(dx)+Math.abs(dy)<2)return;const k=Math.abs(dx)+Math.abs(dy)>48?1:.3;b.x+=dx*k;b.y+=dy*k});
+  (st.sw||[]).forEach((a,i)=>{const w=S.saws[i];if(w&&Math.abs(a-w.a)>.03)w.a+=(a-w.a)*.3});
   NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
   S.time=st.tm;S.started=st.st;S.respawn=!!st.rs;
   if(st.pg)NETPROG=st.pg;
@@ -1565,12 +1614,12 @@ function recordWin(){
 }
 let NETPROG=null; // у гостя на карте — прогресс хоста
 const progD=()=>S.mode==='guest'&&NETPROG?NETPROG:PROG.d;
-const isOpen=i=>i<LEVELS.length&&(i===0||!!progD()[i-1]);
-const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285]]; // змейка в два ряда
+const isOpen=i=>i<LEVELS.length&&(i===0||!!LEVELS[i].open||!!progD()[i-1]); // open — уровень на пробу, открыт сразу
+const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450]]; // змейка в два ряда, дальше третий
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
-  const svg=$('mapSvg'),ro=S.mode==='guest';svg.textContent='';
+  const svg=$('mapSvg'),ro=S.mode==='guest';svg.textContent='';svg.setAttribute('viewBox',LEVELS.length>10?'0 0 800 540':'0 0 800 400');
   $('mapNote').textContent=ro?'Уровень выбирает хост. Прогресс общий, как у хоста':demoPick?'Выберите уровень: герои пройдут его сами':'Выберите уровень. Следующий откроется после прохождения этого';
   const total=LEVELS.length+SOON;
   for(let i=1;i<total&&i<NODES.length;i++){
@@ -1913,6 +1962,21 @@ function drawPlat(p,t){
   else{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16,4,0,7);ctx.fill()}
   ctx.restore();
 }
+function drawSaws(){
+  for(const w of S.mode?S.saws:SAWS.map(w=>({...w,a:w.a0}))){
+    const base=w.y+w.hw*w.max; // пол под опорой
+    ctx.save();
+    ctx.fillStyle='#6a6457';ctx.strokeStyle='#14110b';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(w.x,w.y+4);ctx.lineTo(w.x+16,base);ctx.lineTo(w.x-16,base);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.translate(w.x,w.y);ctx.rotate(Math.atan(w.a));
+    const len=w.hw*Math.hypot(1,w.a);
+    rr(-len,0,len*2,9,3);ctx.fillStyle='#9a6b3c';ctx.fill();ctx.stroke();
+    ctx.fillStyle='#c4925a';ctx.fillRect(-len+3,2,len*2-6,2);
+    ctx.fillStyle='#f2c94c';ctx.fillRect(-w.stop*Math.hypot(1,w.a)-2,-5,5,5); // упор для блока
+    ctx.beginPath();ctx.arc(0,4.5,4,0,7);ctx.fill();ctx.stroke();
+    ctx.restore();
+  }
+}
 function drawBox(b){
   const x=b.sx,y=b.sy,w=b.w;
   ctx.save();
@@ -2165,6 +2229,7 @@ function draw(t){
   const plats=S.plats.length?S.plats:PLATS;
   for(const p of plats)drawPlat(p,t);
   for(const p of plats)wallOver(p);
+  drawSaws();
   drawLiquids(t);
   for(const b of BUTTONS)drawButton(b);
   if(S.mode)for(const l of LEVERS)drawLever(l);
@@ -2199,7 +2264,7 @@ function draw(t){
 // ================== Запись игры и просмотр ==================
 // Кадр (20 в секунду): [t мс, попытка, Уголёк x,y,флаги, Льдинка x,y,флаги, ввод, напарник-сырой x,y,платформа,
 //   рычаги(биты), кнопки(биты), [y платформ], самоцветы(биты), состояние(биты), пинг, игровое время]
-const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs','boxes'];
+const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs','boxes','saws'];
 // Сетевая статистика раз в секунду — всё, что показывает отладочная панель
 const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer','interpDelayMs','lateP90Ms','fastChannel'];
 const jitterMs=()=>{const g=NS.gaps;if(!g.length)return null;const m=g.reduce((a,b)=>a+b,0)/g.length;return g.reduce((a,b)=>a+Math.abs(b-m),0)/g.length};
@@ -2232,7 +2297,7 @@ function recFrame(){
     bits(LEVERS,l=>leverState(l.id)),bits(BUTTONS,b=>pressed[b.id]),S.plats.map(p=>r1(p.y)),
     bits(GEMS,g=>S.gems.has(g.id)),(S.dead==='magma'?1:0)|(S.dead==='ice'?2:0)|(S.won?4:0)|(S.started?8:0)|(remote.hidden?16:0)|(peer?32:0)|(document.hidden?64:0),
     remote.rtt!=null?Math.round(remote.rtt):-1,S.time,
-    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay),S.boxes.map(b=>[r1(b.x),r1(b.y)])]);
+    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay),S.boxes.map(b=>[r1(b.x),r1(b.y)]),S.saws.map(w=>Math.round(w.a*1000)/1000)]);
   if(REC.f.length>REC_MAX+200)REC.f.splice(0,200);
 }
 function recExport(){
@@ -2309,6 +2374,7 @@ function applyFrame(f){
   S.dead=f[16]&1?'magma':f[16]&2?'ice':null;S.won=!!(f[16]&4);
   remote.rtt=f[17]<0?null:f[17];S.time=f[18];
   R.ghost=f[9]!=null?{x:f[9],y:f[10]}:null;
+  (f[24]||[]).forEach((a,k)=>{if(S.saws[k])S.saws[k].a=a});
   (f[23]||[]).forEach(([x,y],k)=>{const b=S.boxes[k];if(b){b.x=b.sx=x;b.y=b.sy=y}});
 }
 const arrows=(b,o)=>((b>>o&1)?'←':'')+((b>>o&2)?'→':'')+((b>>o&4)?'↑':'')||'—';
