@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.5';
+const BUILD='2026-12-28.11';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -516,6 +516,28 @@ const LEVELS=[
   {id:'door',x:13*T,y:7*T,w:T,h:3*T,dy:-2*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'lift',x:2*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b1','l2'],col:GOLD,kind:'lift'},
  ]},
+{name:'Качели',map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#.....................r......#",
+"#.....................b...MI.#",
+"#.......................####.#",
+"#............................#",
+"#............................#",
+"#...........b................#",
+"#............................#",
+"#.............################",
+"#.............################",
+"#.........r...################",
+"#.............################",
+"#12.X.........################",
+"##############################",
+],
+ levers:[{id:'l1',c:25,r:4,dir:1,col:GOLD,once:true}],
+ buttons:[],
+ plats:[{id:'lift',x:28*T,y:10*T-16,w:T,h:16,dy:-4.5*T,sp:2,trig:['l1'],col:GOLD,kind:'lift'}],
+ saws:[{x:10*T,y:15*T-48,hw:3*T,a0:-.5,max:.5,stop:52},{x:20*T,y:10*T-48,hw:3*T,a0:-.5,max:.5,stop:52}]},
 {name:'Верхний ярус',keepBox:true,map:[
 "##############################",
 "#..................#.........#",
@@ -745,11 +767,110 @@ const LEVELS=[
   {id:'d3',x:16*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['l2'],col:'#8fe388',kind:'door'},
   {id:'seal',x:3*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['s1'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
+{name:'Подпорка',open:true,map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#...........r................#",
+"#................b...MI......#",
+"#.............################",
+"#.............################",
+"#r........b...################",
+"#.............################",
+"#..#12X.......################",
+"#############A################",
+],
+ levers:[{id:'f1',c:1,r:14,fuse:120,once:true,rope:[[48,474],[104,477],[180,478],[253,474]]}],
+ buttons:[{id:'b1',c:3,r:13,col:GOLD}],
+ plats:[{id:'d1',x:2*T,y:11*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['b1'],col:GOLD,kind:'door'}],
+ saws:[{x:10*T,y:15*T-48,hw:3*T,a0:-.5,max:.5,stop:52,hold:'f1',ha:.5}]},
+{name:'Плита',open:true,map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#.............b.....b........#",
+"#............................#",
+"###..#######.....#############",
+"#............................#",
+"#........................r...#",
+"#............................#",
+"#12...........r............MI#",
+"############LLLLL#############",
+],
+ levers:[{id:'l2',c:26,r:9,dir:1,col:'#8fe388',once:true},{id:'f1',c:24,r:14,fuse:90,once:true,rope:[[780,478],[700,474],[610,478],[548,470],[520,400],[500,336]]}],
+ buttons:[{id:'b1',c:7,r:14,col:GOLD},{id:'b2',c:19,r:9,col:PURPLE}],
+ plats:[
+  {id:'lift',x:3*T,y:15*T-16,w:2*T,h:16,dy:-4.5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
+  {id:'slab',x:12*T,y:10*T,w:5*T,h:16,dy:156,sp:5,trig:['f1'],col:'#c9a46a',kind:'slab'},
+  {id:'d1',x:21*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['b2','f1'],col:PURPLE,kind:'door'},
+  {id:'d2',x:26*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['l2'],col:'#8fe388',kind:'door'},
+ ]},
+{name:'Мостик',open:true,map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#........................b...#",
+"#.MI.........................#",
+"##########.......#####..######",
+"#............................#",
+"#............b...............#",
+"#............................#",
+"#...r.......r.............12.#",
+"############LL################",
+],
+ levers:[{id:'l1',c:28,r:9,dir:1,col:'#8fe388',once:true},{id:'f1',c:2,r:14,fuse:90,once:true,rope:[[80,478],[200,474],[300,462],[420,420],[536,326]]}],
+ buttons:[{id:'b1',c:19,r:14,col:GOLD},{id:'b2',c:19,r:9,col:PURPLE}],
+ plats:[
+  {id:'lift',x:22*T,y:15*T-16,w:2*T,h:16,dy:-4.5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
+  {id:'d1',x:7*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['b2','f1'],col:PURPLE,kind:'door'},
+  {id:'d2',x:5*T,y:6*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['l1'],col:'#8fe388',kind:'door'},
+ ],
+ saws:[{bridge:true,x:13.5*T,hw:3.5*T,ox:10*T,y:10*T,a0:0,ha:5/7,max:5/7,hold:'f1'}]},
+{name:'Груз',open:true,map:[
+"##############################",
+"#............................#",
+"#................b...........#",
+"#............................#",
+"#..............######........#",
+"#............................#",
+"#............................#",
+"#............................#",
+"###..#######..################",
+"#.....................b......#",
+"#.........................MI.#",
+"#..............###############",
+"#r...........r.###############",
+"#..............###############",
+"#........12....###############",
+"##############################",
+],
+ levers:[{id:'f1',c:1,r:14,fuse:90,once:true,rope:[[48,478],[200,474],[330,440],[380,300],[416,200]]}],
+ buttons:[{id:'b1',c:7,r:14,col:GOLD},{id:'b2',c:19,r:3,col:PURPLE}],
+ plats:[
+  {id:'lift',x:3*T,y:15*T-16,w:2*T,h:16,dy:-6.5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
+  {id:'weight',x:12*T,y:8*T-48,w:2*T,h:48,dy:7*T,sp:5,trig:['f1'],col:'#c9a46a',kind:'weight'},
+  {id:'d1',x:2*T,y:9*T,w:T,h:6*T,dy:6*T,sp:5,trig:['b2','f1'],col:PURPLE,kind:'door'},
+ ]},
 ];
-const SOON=10-LEVELS.length; // заглушки «скоро» на карте
-let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
+const SOON=Math.max(0,10-LEVELS.length); // заглушки «скоро» на карте
+let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,SAWS,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
 function loadLevel(i){
-  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;DARK=!!L.dark;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;
+  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;DARK=!!L.dark;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;SAWS=L.saws||[];
   tiles=MAP.map(r=>r.split(''));BOXES=[];GEMS=[];EXITS={};STARTS={};
   tiles.forEach((row,r)=>row.forEach((ch,c)=>{
     if(ch==='r'||ch==='b'){GEMS.push({id:c+'_'+r,type:ch==='r'?'magma':'ice',x:c*T+8,y:r*T+8,w:16,h:16});row[c]='.'}
@@ -773,7 +894,7 @@ const OTHER={magma:'ice',ice:'magma'};
 
 // ================== Состояние ==================
 // mode: 'local' | 'host' | 'guest'. Хост выбирает героя (S.me), гостю достаётся второй.
-const S={mode:null,me:null,ep:0,heroes:{},levers:{},gems:new Set(),plats:[],boxes:[],time:0,won:false,dead:null,deadT:0,started:false};
+const S={mode:null,me:null,ep:0,heroes:{},levers:{},burn:{},gems:new Set(),plats:[],boxes:[],saws:[],time:0,won:false,dead:null,deadT:0,started:false};
 let pendingLever={};        // предсказанные гостем переключения рычагов
 let dirty=false,frameN=0,seq=0;
 const remote={buf:[],last:null,seq:-1,hidden:false,rtt:null,off:null}; // off — оценка смещения часов напарника (мин. задержка)
@@ -781,14 +902,16 @@ const particles=[];
 let paused=false;const deadCause={};
 let RULE='restart';try{if(localStorage.getItem('mi-rule')==='respawn')RULE='respawn'}catch{} // если герой погиб: уровень заново или возрождение у старта // пауза: локально мир стоит, по сети только свой ввод выключен
 // drive — сколько кадров блок ведём мы и шлём напарнику; ext — сколько кадров берём его положение у напарника
-function mkBox(b){return{box:true,x:b.x,y:b.y,w:BOX_S,h:BOX_S,x0:b.x,y0:b.y,px:b.x,py:b.y,sx:b.x,sy:b.y,tx:b.x,ty:b.y,vx:0,vy:0,fdx:0,fdy:0,onGround:false,standOn:null,slope:0,drive:0,ext:0}}
-function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,slope:0,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
+function mkBox(b){return{box:true,x:b.x,y:b.y,w:BOX_S,h:BOX_S,x0:b.x,y0:b.y,px:b.x,py:b.y,sx:b.x,sy:b.y,tx:b.x,ty:b.y,vx:0,vy:0,fdx:0,fdy:0,onGround:false,standOn:null,slope:0,saw:null,drive:0,ext:0}}
+function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,slope:0,saw:null,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
 function resetLevel(){
   S.heroes={magma:mkHero('magma'),ice:mkHero('ice')};
   S.levers=Object.fromEntries(LEVERS.map(l=>[l.id,false]));
+  S.burn={};
   S.gems=new Set();
   S.plats=PLATS.map(p=>({...p,x0:p.x,y0:p.y,fdy:0,corr:0,moving:false}));
   S.boxes=BOXES.map(mkBox);
+  S.saws=SAWS.map((w,i)=>({...w,i,a:w.hold&&!w.bridge?w.ha:w.a0}));
   S.time=0;S.won=false;S.dead=null;S.deadT=0;S.deaths=0;S.rip=null;if(S.mode!=='guest')S.respawn=RULE==='respawn';for(const k in deadCause)delete deadCause[k];
   pendingLever={};remote.buf=[];remote.last=null;remote.seq=-1;
   particles.length=0;$('ovEnd').hidden=true;
@@ -852,9 +975,11 @@ function demoWalk(t,tx,row,how,at){ // how: 'push' — толкать блок, 
   const ac=Math.floor((cx+dir*20)/T),ac2=Math.floor((cx+dir*8)/T);
   let jump=false;
   const ramp=h.slope||[[ac,fr-1],[ac,fr],[ac2,fr]].some(([c,r])=>SLOPE[tileAt(c,r)]);
-  if(h.onGround&&!ramp){ // стена или ступень впереди, обрыв, смертельный пол
+  const board=(c,r)=>S.saws.some(w=>{const x=c*T+16;if(Math.abs(x-w.x)>w.hw+8)return false;const y=sawY(w,x);return y>r*T-16&&y<=r*T+T}); // доска качелей под ногами
+  if(h.onGround&&h.saw!=null){const far=Math.floor((cx+dir*48)/T);if(tileAt(ac,fr-1)==='#'||(row!=null&&row<fr&&(tileAt(ac,fr-2)==='#'||tileAt(far,fr-1)==='#'||tileAt(far,fr-2)==='#')))jump=true}
+  else if(h.onGround&&!ramp){ // стена или ступень впереди, обрыв, смертельный пол
     if(solid(ac,fr-1)||(row!=null&&row<fr&&solid(ac,fr-2)&&!solid(ac,fr-3)))jump=true;
-    if(!(solid(ac,fr)&&!bad(ac,fr))&&!solid(ac2,fr)&&!(row!=null&&row>fr))jump=true;
+    if(!(solid(ac,fr)&&!bad(ac,fr))&&!solid(ac2,fr)&&!board(ac,fr)&&!(row!=null&&row>fr))jump=true;
     if(bad(ac,fr))jump=true;
   }
   inp.j=jump||(how==='jump'&&h.onGround&&!h.prevJ&&cx<at*T)||(!h.onGround&&h.vy<0);
@@ -888,7 +1013,16 @@ function updateButtons(){
   for(const b of BUTTONS){const bx=b.c*T+5,top=(b.r+1)*T;pressed[b.id]=hs.concat(S.boxes).some(h=>h.x<bx+22&&h.x+h.w>bx&&Math.abs(h.y+h.h-top)<4)}
 }
 function leverState(id){const p=pendingLever[id];if(p&&performance.now()<p.until)return p.v;return S.levers[id]}
-const trigOn=id=>id in S.levers?leverState(id):!!pressed[id];
+// Фитиль — рычаг с fuse (кадры горения): поджигает только Уголёк, а срабатывает, когда догорит
+const fuseOf=id=>LEVERS.find(l=>l.id===id&&l.fuse);
+const burnt=l=>(S.burn[l.id]||0)>=l.fuse;
+const trigOn=id=>{const f=fuseOf(id);return f?burnt(f):id in S.levers?leverState(id):!!pressed[id]};
+function updateFuses(){
+  for(const l of LEVERS)if(l.fuse&&leverState(l.id)&&!burnt(l)){
+    S.burn[l.id]=(S.burn[l.id]||0)+1;
+    if(burnt(l)){const [x,y]=l.rope[l.rope.length-1];burst(x,y,'magma',16,3)}
+  }
+}
 const platOn=p=>p.all?p.trig.every(trigOn):p.trig.some(trigOn); // all — ворота «печати»: нужны все триггеры разом
 function updatePlats(){
   const hs=heroRects();
@@ -915,6 +1049,7 @@ function setLever(id,on){
 function leverInteract(h){
   for(const l of LEVERS){
     const z={x:l.c*T+4,y:l.r*T+6,w:24,h:26};
+    if(l.fuse){if(h.type==='magma'&&overlap(h,z)&&!leverState(l.id))setLever(l.id,true);continue}
     if(!overlap(h,z)||Math.abs(h.vx)<.5)continue;
     if(l.once){if(!leverState(l.id))setLever(l.id,true);continue} // печать защёлкивается: в тупике герой разворачивается прямо на ней
     const on=Math.sign(h.vx)===l.dir;
@@ -942,6 +1077,28 @@ function slopeUnder(b,reach){
 }
 // Пока середина тела на склоне, уступ чуть выше поверхности (край пола наверху склона) не мешает
 const ledge=(b,sl,s)=>sl&&s.y>=sl.y-b.w/2-5&&!s.box;
+// ---- Качели: доска на опоре. a — наклон (плюс — правый конец ниже); сквозь доску можно пройти и запрыгнуть снизу
+const sawY=(w,x)=>w.y+(x-(w.ox??w.x))*w.a,SAWV=.02,SAWDEAD=20; // SAWDEAD — перевес, меньше которого доска держится как есть
+function updateSaws(){
+  const hs=heroRects();
+  for(const w of S.saws){
+    if(w.bridge){w.a=approach(w.a,trigOn(w.hold)?w.ha:w.a0,SAWV);continue} // верёвочный мост: вес не чувствует, после фитиля один конец падает
+    if(w.hold&&!trigOn(w.hold)){w.a=w.ha;continue} // стоит на подпорке, пока не сгорит фитиль
+    const on=r=>{const cx=r.x+r.w/2;return Math.abs(cx-w.x)<=w.hw&&Math.abs(r.y+r.h-sawY(w,cx))<5};
+    const bx=S.boxes.filter(on),hr=hs.filter(h=>on(h)||bx.some(b=>h.x<b.x+b.w&&h.x+h.w>b.x&&Math.abs(h.y+h.h-b.y)<4));
+    let t=0;for(const b of bx)t+=2*(b.x+b.w/2-w.x);for(const h of hr)t+=h.x+h.w/2-w.x; // блок вдвое тяжелее героя
+    if(t>SAWDEAD)w.a=approach(w.a,w.max,SAWV);else if(t<-SAWDEAD)w.a=approach(w.a,-w.max,SAWV);
+    else if(!bx.length&&!hr.length)w.a=approach(w.a,w.a0,SAWV); // пустая доска возвращается
+  }
+}
+function sawLand(b,py,was,ground){ // ground: шли по полу — на низкий край доски заходим как на ступеньку
+  const cx=b.x+b.w/2,feet=b.y+b.h;
+  for(const w of S.saws){
+    if(Math.abs(cx-w.x)>w.hw)continue;
+    const y=sawY(w,cx),on=was===w.i;
+    if(feet>=y-(on?6:0)&&py+b.h<=y+(on?10:ground&&!b.box?13:3)){b.y=y-b.h;b.vy=0;b.onGround=true;b.standOn=null;b.slope=0;b.saw=w.i;return}
+  }
+}
 function moveX(b,onHit){
   const px=b.x;b.x+=b.vx;
   if(!b.vx)return;
@@ -950,6 +1107,8 @@ function moveX(b,onHit){
     if(!overlap(b,s)||ledge(b,sl,s))continue;
     if(b.slope&&!s.box&&b.y+b.h-s.y<=Math.abs(b.vx)+1){b.y=s.y-b.h;continue} // стык склона с полом
     if(s.box&&onHit&&onHit(s,dir))continue;
+    if(b.saw!=null&&!s.box&&b.y+b.h-s.y>0&&b.y+b.h-s.y<=12){b.y=s.y-b.h;continue} // с доски на край пола — как на ступеньку
+    if(s.kind==='slab'&&b.y+b.h-s.y<=8&&b.y+b.h>=s.y){b.y=s.y-b.h;continue} // упавшая плита чуть выше пола — заходим на неё
     b.x=dir>0?s.x-b.w:s.x+s.w;b.vx=0;
   }
   // высокая сторона склона — стенка
@@ -957,10 +1116,16 @@ function moveX(b,onHit){
   if(dir>0?px+b.w<=wall+.001&&b.x+b.w>wall:px>=wall-.001&&b.x<wall)
     for(let r=Math.floor(b.y/T);r<=Math.floor((b.y+b.h-.001)/T);r++)
       if(SLOPE[tileAt(c,r)]===dir&&b.y+b.h>r*T+17){b.x=dir>0?wall-b.w:wall;b.vx=0}
+  if(b.box&&b.saw==null)for(const w of S.saws){ // под доску блок не закатить: только на неё с низкого конца
+    const cx=b.x+b.w/2,bot=b.y+b.h;
+    if(Math.abs(cx-w.x)<=w.hw&&Math.abs(px+b.w/2-w.x)>w.hw&&bot>sawY(w,cx)+3&&bot<=w.y+w.hw*w.max+4){b.x=px;b.vx=0}
+  }
+  if(b.box&&b.saw!=null){const w=S.saws[b.saw],m=w.x-w.stop-b.w/2;if(b.x>m&&px<=m+1){b.x=m;b.vx=0}} // упор: блок не прокатить за опору
 }
 function moveY(b){
   const py=b.y,was=b.onGround,wasSlope=b.slope,reach=was&&b.vy>=0?Math.abs(b.vx)+4:0;
-  b.y+=b.vy;b.onGround=false;b.standOn=null;b.slope=0;
+  const wasSaw=b.saw;
+  b.y+=b.vy;b.onGround=false;b.standOn=null;b.slope=0;b.saw=null;
   if(b.vy<0){const r=Math.floor(b.y/T); // снизу склон плоский, как обычный блок
     for(let c=Math.floor(b.x/T);c<=Math.floor((b.x+b.w-.001)/T);c++)if(SLOPE[tileAt(c,r)]&&py>=(r+1)*T-.01){b.y=(r+1)*T;b.vy=0}}
   const sl=slopeUnder(b,reach);
@@ -976,6 +1141,7 @@ function moveY(b){
     const probe={x:b.x,y:b.y+reach,w:b.w,h:b.h},f=solidsAround(probe).find(s=>s!==b&&overlap(probe,s)&&s.y>=b.y+b.h-.01);
     if(f){b.y=f.y-b.h;b.onGround=true;b.vy=0;if(f.trig||f.box)b.standOn=f}
   }
+  if(b.vy>=0)sawLand(b,py,wasSaw,was);
 }
 // ---- Блоки. Обычно их считает каждый сам, а хост поправляет гостя. Кто толкает, тот и ведёт блок (хост главнее).
 const driveFrames=()=>45+Math.round((remote.rtt||0)/16.7);
@@ -1086,7 +1252,7 @@ function tick(){
   if(!S.mode)return;
   if(paused&&S.mode==='local')return;
   if(DEMO&&!S.won&&!S.dead)demoStep();
-  updateButtons();updatePlats();updateBoxes();
+  updateButtons();updateFuses();updateSaws();updatePlats();updateBoxes();
   const frozen=S.won||!!S.dead;
   for(const t of localTypes()){
     const h=S.heroes[t];
@@ -1353,7 +1519,7 @@ function bcNet(code){
     leave:()=>{bc.postMessage({k:'$bye',from:id});bc.close()},
   };
 }
-function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>platOn(p)?1:0),bx:S.boxes.map(b=>[r1(b.x),r1(b.y)]),tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
+function snapshot(){return{ep:S.ep,lv:{...S.levers},gm:[...S.gems],pl:S.plats.map(p=>Math.round(p.y*10)/10),pa:S.plats.map(p=>platOn(p)?1:0),bx:S.boxes.map(b=>[r1(b.x),r1(b.y)]),sw:S.saws.length?S.saws.map(w=>Math.round(w.a*1000)/1000):undefined,tm:S.time,won:S.won,dead:S.dead,st:S.started,rs:S.respawn?1:0,li:LV,mp:$('ovMap').hidden?0:1,pg:$('ovMap').hidden?undefined:PROG.d}}
 function sendSnapshot(){if(net&&peer){net.send('st',snapshot(),peer);dirty=false;NS.stN++}}
 // ---- Быстрый канал: позиции и пинг идут по ненадёжному неупорядоченному каналу (как UDP).
 // Потерянный пакет не держит очередь: следующий пакет несёт 3 последние позиции и закрывает дыру.
@@ -1436,6 +1602,7 @@ function onSnapshot(st){ // гость принимает авторитетны
   S.plats.forEach((p,i)=>{const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
   (st.bx||[]).forEach(([x,y],i)=>{const b=S.boxes[i];if(!b||b.drive>0||b.ext>0)return;
     const dx=x-b.x,dy=y-b.y;if(Math.abs(dx)+Math.abs(dy)<2)return;const k=Math.abs(dx)+Math.abs(dy)>48?1:.3;b.x+=dx*k;b.y+=dy*k});
+  (st.sw||[]).forEach((a,i)=>{const w=S.saws[i];if(w&&Math.abs(a-w.a)>.03)w.a+=(a-w.a)*.3});
   NS.platDiff=md;NS.platDiffMax=Math.max(NS.platDiffMax,md);
   S.time=st.tm;S.started=st.st;S.respawn=!!st.rs;
   if(st.pg)NETPROG=st.pg;
@@ -1567,20 +1734,25 @@ const rnd=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const b=crypto
 const startToast=()=>toast(document.body.classList.contains('touch')?(CTL==='face'?'Слева кнопки Уголька, справа — Льдинки':CTL==='duo2'?'Левая половина — Уголёк, правая — Льдинка. Вбок — бег, вверх — прыжок':CTL==='duo'?'Слева управляет Уголёк, справа — Льдинка':'Под пальцами Уголёк. Ромб вверху переключает героя'):'Уголёк: A D W. Льдинка: стрелки.');
 $('bLocal').onclick=()=>{unlockAudio();recReset();log('=== Локальная игра');S.mode='local';S.me=null;S.ep=0;resetLevel();S.started=false;touchHero='magma';openMap()};
 // ================== Карта уровней и прогресс ==================
-let PROG={d:{}};try{const p=JSON.parse(localStorage.getItem('mi-prog')||'{}');if(p&&p.d)PROG=p}catch{}
-const saveProg=()=>{try{localStorage.setItem('mi-prog',JSON.stringify(PROG))}catch{}};
+// Прогресс хранится по номеру уровня. «Качели» встали вторыми, поэтому старые номера со второго сдвигаются на один.
+// Ключ новый: сайт из main живёт на том же адресе и читает старый 'mi-prog' со старой нумерацией.
+let PROG={d:{}};try{
+  const now=localStorage.getItem('mi-prog2'),p=JSON.parse(now||localStorage.getItem('mi-prog')||'{}');
+  if(p&&p.d){if(!now){const d={};for(const k in p.d)d[+k===0?0:+k===10?1:+k+1]=p.d[k];p.d=d}PROG=p} // 10 — «Качели», пока стояли одиннадцатыми
+}catch{}
+const saveProg=()=>{try{localStorage.setItem('mi-prog2',JSON.stringify(PROG))}catch{}};
 function recordWin(){
   const gm=gemsOf('magma'),gi=gemsOf('ice'),o=PROG.d[LV];
   PROG.d[LV]={gm:Math.max(gm,o?o.gm:0),gi:Math.max(gi,o?o.gi:0),t:o?Math.min(o.t,S.time):S.time};saveProg();log('Прогресс: уровень',LV+1,'пройден',PROG.d[LV]);
 }
 let NETPROG=null; // у гостя на карте — прогресс хоста
 const progD=()=>S.mode==='guest'&&NETPROG?NETPROG:PROG.d;
-const isOpen=i=>i<LEVELS.length&&(i===0||!!progD()[i-1]);
-const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285]]; // змейка в два ряда
+const isOpen=i=>i<LEVELS.length&&(i===0||!!LEVELS[i].open||!!progD()[i-1]||!!progD()[i]); // пройденный не запирается, даже если перед ним встал новый // open — уровень на пробу, открыт сразу
+const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[355,420],[475,450],[600,420],[725,450]]; // змейка в два ряда, дальше третий
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
-  const svg=$('mapSvg'),ro=S.mode==='guest';svg.textContent='';
+  const svg=$('mapSvg'),ro=S.mode==='guest';svg.textContent='';svg.setAttribute('viewBox',LEVELS.length>10?'0 0 800 540':'0 0 800 400');
   $('mapNote').textContent=ro?'Уровень выбирает хост. Прогресс общий, как у хоста':demoPick?'Выберите уровень: герои пройдут его сами':'Выберите уровень. Следующий откроется после прохождения этого';
   const total=LEVELS.length+SOON;
   for(let i=1;i<total&&i<NODES.length;i++){
@@ -1910,6 +2082,18 @@ function drawLiquids(t){
 }
 function drawPlat(p,t){
   const x=p.x,y=p.y;
+  if(p.kind==='weight'){ // груз на верёвке
+    ctx.save();if(Math.abs(y-(p.y0??y))<1){ctx.strokeStyle='#c9a46a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+p.w/2,T);ctx.lineTo(x+p.w/2,y);ctx.stroke()}
+    rr(x+1,y+1,p.w-2,p.h-2,8);ctx.fillStyle='#6f6a60';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#14110b';ctx.stroke();
+    ctx.fillStyle='#8d877a';ctx.fillRect(x+6,y+5,p.w-12,4);ctx.strokeStyle='#f2c94c';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+p.w/2,y+p.h/2+3,8,0,7);ctx.stroke();
+    ctx.restore();return;
+  }
+  if(p.kind==='slab'){ // каменная плита; пока цела подпорка — под ней раскос
+    if(Math.abs(y-(p.y0??y))<1){ctx.save();ctx.strokeStyle='#7a5430';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x+p.w+4,15*T);ctx.lineTo(x+p.w-44,y+p.h);ctx.stroke();ctx.restore()}
+    ctx.save();rr(x+1,y,p.w-2,p.h,3);ctx.fillStyle='#8d877a';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#14110b';ctx.stroke();
+    ctx.fillStyle='#b4ae9e';ctx.fillRect(x+3,y+2,p.w-6,3);ctx.fillStyle='#6a6457';for(let i=1;i<5;i++)ctx.fillRect(x+i*p.w/5-1,y+2,2,p.h-4);
+    ctx.restore();return;
+  }
   ctx.save();
   if(p.moving)glow('plat'+p.w+'x'+p.h,p.col,16,x+1,y+1,p.w-2,p.h-2,box(p.w-2,p.h-2,5));
   rr(x+1,y+1,p.w-2,p.h-2,5);ctx.fillStyle='#302a1d';ctx.fill();
@@ -1922,6 +2106,29 @@ function drawPlat(p,t){
   else if(p.all){ctx.strokeStyle=p.col;p.trig.forEach((id,k)=>{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16-k*16,5,0,7);ctx.fillStyle=leverState(id)?p.col:'#1b170f';ctx.fill();ctx.stroke()})} // по огоньку на каждую печать
   else{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16,4,0,7);ctx.fill()}
   ctx.restore();
+}
+function drawSaws(){
+  for(const w of S.mode?S.saws:SAWS.map(w=>({...w,a:w.a0}))){
+    ctx.save();
+    if(w.bridge){ // дощечки на двух верёвках
+      const x0=w.x-w.hw,x1=w.x+w.hw,n=14;ctx.strokeStyle='#14110b';ctx.lineWidth=1.5;ctx.fillStyle='#9a6b3c';
+      for(let i=0;i<n;i++){const xa=x0+(x1-x0)*i/n,xb=x0+(x1-x0)*(i+1)/n-2;ctx.beginPath();ctx.moveTo(xa,sawY(w,xa));ctx.lineTo(xb,sawY(w,xb));ctx.lineTo(xb,sawY(w,xb)+7);ctx.lineTo(xa,sawY(w,xa)+7);ctx.closePath();ctx.fill();ctx.stroke()}
+      ctx.strokeStyle='#c9a46a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x0,w.y-24);ctx.lineTo(x0,w.y);ctx.stroke();
+      if(!(S.mode&&trigOn(w.hold))){ctx.beginPath();ctx.moveTo(x1,w.y-24);ctx.lineTo(x1,w.y);ctx.stroke();ctx.beginPath();ctx.moveTo(x0,w.y-24);ctx.quadraticCurveTo(w.x,w.y-8,x1,w.y-24);ctx.stroke()}
+      ctx.restore();continue;
+    }
+    const base=w.y+w.hw*w.max; // пол под опорой
+    if(w.hold&&!(S.mode&&trigOn(w.hold))){const x=w.x-w.hw*.7,y=sawY(w,x);ctx.fillStyle='#7a5430';ctx.fillRect(x-4,y+6,8,base-y-6)} // подпорка
+    ctx.fillStyle='#6a6457';ctx.strokeStyle='#14110b';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(w.x,w.y+4);ctx.lineTo(w.x+16,base);ctx.lineTo(w.x-16,base);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.translate(w.x,w.y);ctx.rotate(Math.atan(w.a));
+    const len=w.hw*Math.hypot(1,w.a);
+    rr(-len,0,len*2,9,3);ctx.fillStyle='#9a6b3c';ctx.fill();ctx.stroke();
+    ctx.fillStyle='#c4925a';ctx.fillRect(-len+3,2,len*2-6,2);
+    ctx.fillStyle='#f2c94c';ctx.fillRect(-w.stop*Math.hypot(1,w.a)-2,-5,5,5); // упор для блока
+    ctx.beginPath();ctx.arc(0,4.5,4,0,7);ctx.fill();ctx.stroke();
+    ctx.restore();
+  }
 }
 function drawBox(b){
   const x=b.sx,y=b.sy,w=b.w;
@@ -1939,7 +2146,22 @@ function drawButton(b){
   ctx.save();if(on)glow('btn',b.col,12,x,top-5,22,3,box(22,3,2));
   ctx.fillStyle=b.col;rr(x,top-(on?5:9),22,on?3:6,2);ctx.fill();ctx.restore();
 }
+function drawFuse(l){
+  const k=S.mode?Math.min(1,(S.burn[l.id]||0)/l.fuse):0,lit=S.mode&&leverState(l.id);
+  const pts=l.rope,lens=pts.slice(1).map((p,i)=>Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1])),total=lens.reduce((a,b)=>a+b,0);
+  let done=k*total,i=0;while(i<lens.length-1&&done>lens[i])done-=lens[i++];
+  const f=Math.min(1,done/lens[i]),sx=pts[i][0]+(pts[i+1][0]-pts[i][0])*f,sy=pts[i][1]+(pts[i+1][1]-pts[i][1])*f;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  if(k<1){ctx.strokeStyle='#c9a46a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx,sy);for(const p of pts.slice(i+1))ctx.lineTo(p[0],p[1]);ctx.stroke()}
+  if(k>0){ctx.strokeStyle='#4a3b2a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(const p of pts.slice(1,i+1))ctx.lineTo(p[0],p[1]);ctx.lineTo(sx,sy);ctx.stroke()}
+  const cx=l.c*T+16,base=(l.r+1)*T; // катушка фитиля, которую надо поджечь
+  ctx.fillStyle='#6b4a2a';ctx.strokeStyle='#14110b';ctx.lineWidth=2;rr(cx-9,base-14,18,14,3);ctx.fill();ctx.stroke();
+  ctx.fillStyle=lit?'#ff7a1a':'#f2c94c';ctx.beginPath();ctx.arc(cx,base-18,4,0,7);ctx.fill();
+  if(lit&&k<1){ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(sx,sy,4+Math.sin(frameN*.9)*1.5,0,7);ctx.fill();ctx.fillStyle='rgba(255,140,30,.45)';ctx.beginPath();ctx.arc(sx,sy,10,0,7);ctx.fill()}
+  ctx.restore();
+}
 function drawLever(l){
+  if(l.fuse)return drawFuse(l);
   const cx=l.c*T+16,base=(l.r+1)*T,on=leverState(l.id),a=(on?l.dir:-l.dir)*.62;
   ctx.save();ctx.strokeStyle='#8f8562';ctx.lineWidth=4;ctx.lineCap='round';
   const tx=cx+Math.sin(a)*22,ty=base-6-Math.cos(a)*22;
@@ -2181,6 +2403,7 @@ function draw(t){
   const plats=S.plats.length?S.plats:PLATS;
   for(const p of plats)drawPlat(p,t);
   for(const p of plats)wallOver(p);
+  drawSaws();
   drawLiquids(t);
   for(const b of BUTTONS)drawButton(b);
   if(S.mode)for(const l of LEVERS)drawLever(l);
@@ -2216,7 +2439,7 @@ function draw(t){
 // ================== Запись игры и просмотр ==================
 // Кадр (20 в секунду): [t мс, попытка, Уголёк x,y,флаги, Льдинка x,y,флаги, ввод, напарник-сырой x,y,платформа,
 //   рычаги(биты), кнопки(биты), [y платформ], самоцветы(биты), состояние(биты), пинг, игровое время]
-const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs','boxes'];
+const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs','boxes','saws','burn'];
 // Сетевая статистика раз в секунду — всё, что показывает отладочная панель
 const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer','interpDelayMs','lateP90Ms','fastChannel'];
 const jitterMs=()=>{const g=NS.gaps;if(!g.length)return null;const m=g.reduce((a,b)=>a+b,0)/g.length;return g.reduce((a,b)=>a+Math.abs(b-m),0)/g.length};
@@ -2249,7 +2472,7 @@ function recFrame(){
     bits(LEVERS,l=>leverState(l.id)),bits(BUTTONS,b=>pressed[b.id]),S.plats.map(p=>r1(p.y)),
     bits(GEMS,g=>S.gems.has(g.id)),(S.dead==='magma'?1:0)|(S.dead==='ice'?2:0)|(S.won?4:0)|(S.started?8:0)|(remote.hidden?16:0)|(peer?32:0)|(document.hidden?64:0),
     remote.rtt!=null?Math.round(remote.rtt):-1,S.time,
-    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay),S.boxes.map(b=>[r1(b.x),r1(b.y)])]);
+    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay),S.boxes.map(b=>[r1(b.x),r1(b.y)]),S.saws.map(w=>Math.round(w.a*1000)/1000),LEVERS.filter(l=>l.fuse).map(l=>S.burn[l.id]||0)]);
   if(REC.f.length>REC_MAX+200)REC.f.splice(0,200);
 }
 function recExport(){
@@ -2326,6 +2549,8 @@ function applyFrame(f){
   S.dead=f[16]&1?'magma':f[16]&2?'ice':null;S.won=!!(f[16]&4);
   remote.rtt=f[17]<0?null:f[17];S.time=f[18];
   R.ghost=f[9]!=null?{x:f[9],y:f[10]}:null;
+  LEVERS.filter(l=>l.fuse).forEach((l,k)=>S.burn[l.id]=f[25]?.[k]||0);
+  (f[24]||[]).forEach((a,k)=>{if(S.saws[k])S.saws[k].a=a});
   (f[23]||[]).forEach(([x,y],k)=>{const b=S.boxes[k];if(b){b.x=b.sx=x;b.y=b.sy=y}});
 }
 const arrows=(b,o)=>((b>>o&1)?'←':'')+((b>>o&2)?'→':'')+((b>>o&4)?'↑':'')||'—';
@@ -2363,7 +2588,7 @@ function rpUi(){
 Время ${(t/1000).toFixed(2)} с · кадр ${R.i+1}/${F.length} · попытка ${f[1]} · пинг ${f[17]<0?'?':f[17]+' мс'} · игровой таймер ${fmt(f[18])}
 Уголёк: ${f[2]==null?'нет данных':f[2]+', '+f[3]} · ввод ${arrows(f[8],0)}   Льдинка: ${f[5]==null?'нет данных':f[5]+', '+f[6]} · ввод ${arrows(f[8],3)}
 Сырая позиция напарника: ${f[9]==null?'—':f[9]+', '+f[10]+(f[11]>=0?' (на платформе '+f[11]+')':'')} — пунктирная рамка на поле
-${fr}${net}Рычаги ${LEVERS.map((l,k)=>l.id+'='+(f[12]>>k&1)).join(' ')} · кнопки ${BUTTONS.map((b,k)=>b.id+'='+(f[13]>>k&1)).join(' ')} · платформы ${PLATS.map((p,k)=>p.id+'='+f[14][k]).join(' ')}
+${fr}${net}Рычаги ${LEVERS.map((l,k)=>l.id+'='+(f[12]>>k&1)).join(' ')} · кнопки ${BUTTONS.map((b,k)=>b.id+'='+(f[13]>>k&1)).join(' ')} · платформы ${PLATS.map((p,k)=>p.id+'='+f[14][k]).join(' ')}${f[24]?.length?' · качели (наклон) '+f[24].join(' '):''}${f[25]?.length?' · фитиль '+LEVERS.filter(l=>l.fuse).map((l,k)=>l.id+' '+f[25][k]+'/'+l.fuse).join(' '):''}
 ${flags?'Состояние: '+flags+'\n':''}События ±0.5 с:
 ${ev.join('\n')||'  нет'}`;
 }

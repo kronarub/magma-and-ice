@@ -27,17 +27,17 @@ function solveInPage({lv,needGems,maxMoves,K,cap,reachOnly}){
   S.mode='local';g.pickLevel(lv); // без клика по кнопке: иначе включится звук и каждый прыжок бота создаст узел WebAudio
   if(g.LV!==lv){B.loadLevel(lv);B.resetLevel();S.started=true} // уровень ещё закрыт на карте
   const L=B.level(),T=32,H=['magma','ice'].map(t=>S.heroes[t]);
-  const F=['x','y','vx','vy','onGround','alive','slope','face','coyote','jumpBuf','prevJ','sq','atExit','walk'];
+  const F=['x','y','vx','vy','onGround','alive','slope','face','saw','coyote','jumpBuf','prevJ','sq','atExit','walk'];
   const save=()=>({h:H.map(h=>{const o=F.map(k=>h[k]);o.push(S.plats.indexOf(h.standOn),S.boxes.indexOf(h.standOn));return o}),b:S.boxes.map(b=>({...b,standOn:S.plats.indexOf(b.standOn),on:S.boxes.indexOf(b.standOn)})),
-    l:{...S.levers},g:[...S.gems],p:S.plats.map(p=>[p.y,p.fdy,p.moving,p.x,p.fdx||0])});
+    l:{...S.levers},w:S.saws.map(w=>w.a),bn:{...S.burn},g:[...S.gems],p:S.plats.map(p=>[p.y,p.fdy,p.moving,p.x,p.fdx||0])});
   function load(s){
     for(let i=0;i<2;i++){const h=H[i],o=s.h[i];F.forEach((k,j)=>h[k]=o[j]);h.standOn=S.plats[o[F.length]]||S.boxes[o[F.length+1]]||null}
     s.b.forEach((o,i)=>{const b=S.boxes[i];Object.assign(b,o);b.standOn=S.plats[o.standOn]||S.boxes[o.on]||null});
-    Object.assign(S.levers,s.l);S.gems=new Set(s.g);S.plats.forEach((p,i)=>{let fdx;[p.y,p.fdy,p.moving,p.x,fdx]=s.p[i];if('fdx'in p)p.fdx=fdx});
+    Object.assign(S.levers,s.l);S.saws.forEach((w,i)=>w.a=s.w[i]);S.burn={...s.bn};S.gems=new Set(s.g);S.plats.forEach((p,i)=>{let fdx;[p.y,p.fdy,p.moving,p.x,fdx]=s.p[i];if('fdx'in p)p.fdx=fdx});
   }
   // один кадр: то же и в том же порядке, что в tick() для локальной игры
   function step(inp){
-    B.particles.length=0;B.updateButtons();B.updatePlats();B.updateBoxes();
+    B.particles.length=0;B.updateButtons();B.updateFuses();B.updateSaws();B.updatePlats();B.updateBoxes();
     for(let i=0;i<2;i++){
       const h=H[i];B.stepHero(h,inp[i]);B.leverInteract(h);B.gemCheck(h);
       if(B.hazardAt(h))return false;
@@ -176,7 +176,7 @@ const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s)%60).padStart(2,'0');
       // даём боту доступ к внутренностям только в тестовой копии страницы — сама игра не меняется
       const src=body.toString(),mark='window.__g={';
       if(!src.includes(mark))throw new Error('в index.html не найдено '+mark);
-      body=src.replace(mark,mark+'bot:{stepHero,updateButtons,updatePlats,updateBoxes,leverInteract,gemCheck,hazardAt,exitCheck,resetLevel,loadLevel,particles,rec:REC,count:LEVELS.length,names:LEVELS.map(l=>l.name),level:()=>({GEMS,EXITS,LEVERS,BUTTONS})},');
+      body=src.replace(mark,mark+'bot:{stepHero,updateButtons,updateFuses,updateSaws,updatePlats,updateBoxes,leverInteract,gemCheck,hazardAt,exitCheck,resetLevel,loadLevel,particles,rec:REC,count:LEVELS.length,names:LEVELS.map(l=>l.name),level:()=>({GEMS,EXITS,LEVERS,BUTTONS})},');
     }
     res.setHeader('content-type',p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'text/javascript':'application/octet-stream');
     res.end(body);
