@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.15';
+const BUILD='2026-12-26.16';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -832,14 +832,22 @@ function loadRoutes(){
 }
 function demoReset(){
   const feet=t=>Math.round((S.heroes[t].y+S.heroes[t].h)/T),col=t=>Math.floor((S.heroes[t].x+11)/T);
-  DEMO={plan:window.ROUTES[LV]({S,T,feet,col}),st:{magma:0,ice:0},inp:{magma:NOIN,ice:NOIN}};
+  DEMO={plan:window.ROUTES[LV]({S,T,feet,col}),st:{magma:0,ice:0},hop:{},inp:{magma:NOIN,ice:NOIN}};
 }
-function demoWalk(t,tx,row,how,at){ // how: 'push' — толкать блок, 'jump' — прыгнуть левее колонки at
+function demoWalk(t,tx,row,how,at){ // how: 'push' — толкать блок, 'jump' — прыгнуть левее колонки at, 'hop' — дойти и подпрыгнуть за самоцветом
   const push=how==='push'; // дойти до колонки и встать: true, когда на месте
   const h=S.heroes[t],cx=h.x+h.w/2,fr=Math.round((h.y+h.h)/T),inp={l:false,r:false,j:false};
   const solid=(c,r)=>solidCh(tileAt(c,r))||(push?S.plats:S.plats.concat(S.boxes)).some(p=>p.x<=c*T+16&&p.x+p.w>c*T+16&&p.y<=r*T+16&&p.y+p.h>r*T+16);
   const bad=(c,r)=>{const k=KILLS[tileAt(c,r)];return k&&(k==='both'||k===t)};
-  if(h.onGround&&Math.abs(cx-tx)<7&&(row==null||fr===row))return true;
+  if(how==='hop'&&DEMO.hop[t]){ // уже прыгнул: держим прыжок на взлёте и ждём приземления
+    if(h.onGround){DEMO.hop[t]=false;return true}
+    inp.j=h.vy<0;DEMO.inp[t]=inp;return false;
+  }
+  if(h.onGround&&Math.abs(cx-tx)<7&&(row==null||fr===row)){
+    if(how!=='hop')return true;
+    if(Math.abs(h.vx)<.5&&!h.prevJ){inp.j=true;DEMO.hop[t]=true}
+    DEMO.inp[t]=inp;return false;
+  }
   const dir=Math.sign(tx-cx)||1;if(Math.abs(cx-tx)>=5)inp[dir>0?'r':'l']=true;
   const ac=Math.floor((cx+dir*20)/T),ac2=Math.floor((cx+dir*8)/T);
   let jump=false;

@@ -150,7 +150,7 @@ async function followInPage(lv){
   S.mode='local';
   if(!await g.showDemo(lv))return{ok:false,why:'не запустился показ прохождения',gems:0,total:0};
   const B=g.bot,L=B.level();
-  const info=()=>({gems:S.gems.size,total:L.GEMS.length,levers:L.LEVERS.length,buttons:L.BUTTONS.length});
+  const info=()=>({gems:S.gems.size,missed:L.GEMS.filter(m=>!S.gems.has(m.id)).map(m=>(m.type==='magma'?'Уголёк ':'Льдинка ')+m.id),total:L.GEMS.length,levers:L.LEVERS.length,buttons:L.BUTTONS.length});
   const where=()=>['magma','ice'].map(t=>{const h=S.heroes[t];return`${t==='magma'?'Уголёк':'Льдинка'} на колонке ${Math.floor((h.x+11)/T)}, ряд ${Math.round((h.y+h.h)/T)}, точка ${g.DEMO.st[t]+1}`}).join('; ');
   for(let f=0;f<20000;f++){
     g.tick();
@@ -209,6 +209,7 @@ const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s)%60).padStart(2,'0');
       }
     }
     const tag=`Уровень ${lv+1} «${names[lv]}»`;
+    if(useRoute&&r.ok&&r.gems<r.total){r.ok=false;r.why='маршрут не берёт самоцветы: '+r.missed.join(', ')}
     if(r.reach){console.log(`${tag}: все ${r.total} самоцветов и обе двери достижимы (поиск ${(r.ms/1000).toFixed(0)} с)`)}
     else if(r.ok){
       const sec=r.frames/60,h=human(sec,r);r.botSec=+sec.toFixed(1);r.humanFirstSec=Math.round(h.first);r.humanPracticedSec=Math.round(h.practiced);

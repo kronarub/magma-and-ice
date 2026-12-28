@@ -8,7 +8,7 @@ gems taken, bot time and an estimate for people. Exit code 1 if any level fails.
 - `routes.js` (repo root) holds a hand-written route per level; the game uses the same routes for
   «Показать прохождение» on the level map. After editing a level, edit its route:
   per hero a list of `[column, floor row under the feet]` points and `{wait:()=>bool}` steps.
-  A route proves the exits are reachable, not that every gem is.
+  A route must take every gem, otherwise the level counts as failed. `'hop'` as a third value jumps there.
 - No route (or `--search`): the bot searches for a path itself, using the real physics. Minutes per level,
   and "not passed" then means "not found", not "impossible".
 - `--reach`: search only until every gem and both exits have been reached at least once.
