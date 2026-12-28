@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.9';
+const BUILD='2026-12-28.10';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -2422,7 +2422,7 @@ function draw(t){
 // ================== Запись игры и просмотр ==================
 // Кадр (20 в секунду): [t мс, попытка, Уголёк x,y,флаги, Льдинка x,y,флаги, ввод, напарник-сырой x,y,платформа,
 //   рычаги(биты), кнопки(биты), [y платформ], самоцветы(биты), состояние(биты), пинг, игровое время]
-const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs','boxes','saws'];
+const FIELDS=['t','ep','mx','my','mflags','ix','iy','iflags','input','rawRemoteX','rawRemoteY','rawRemotePlat','levers','buttons','plats','gems','state','rtt','gameFrames','snapshotAgeMs','extrapolating','remoteBuf','interpDelayMs','boxes','saws','burn'];
 // Сетевая статистика раз в секунду — всё, что показывает отладочная панель
 const STAT_FIELDS=['t','pingMs','rttWebRtcMs','jitterMs','upKBs','downKBs','upMsgs','downMsgs','rtcUpKBs','rtcDownKBs','bwMbit','route','connState','snapshotsPerSec','snapshotAgeMs','platDiffPx','platDiffMax10sPx','platCorrections','leverHolds','extrapPct','remoteBuf','seqSkips','fps','selfHidden','partnerHidden','peer','interpDelayMs','lateP90Ms','fastChannel'];
 const jitterMs=()=>{const g=NS.gaps;if(!g.length)return null;const m=g.reduce((a,b)=>a+b,0)/g.length;return g.reduce((a,b)=>a+Math.abs(b-m),0)/g.length};
@@ -2455,7 +2455,7 @@ function recFrame(){
     bits(LEVERS,l=>leverState(l.id)),bits(BUTTONS,b=>pressed[b.id]),S.plats.map(p=>r1(p.y)),
     bits(GEMS,g=>S.gems.has(g.id)),(S.dead==='magma'?1:0)|(S.dead==='ice'?2:0)|(S.won?4:0)|(S.started?8:0)|(remote.hidden?16:0)|(peer?32:0)|(document.hidden?64:0),
     remote.rtt!=null?Math.round(remote.rtt):-1,S.time,
-    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay),S.boxes.map(b=>[r1(b.x),r1(b.y)]),S.saws.map(w=>Math.round(w.a*1000)/1000)]);
+    snapAge(),remote.buf.length&&performance.now()-interpDelay>remote.buf[remote.buf.length-1].t?1:0,remote.buf.length,Math.round(interpDelay),S.boxes.map(b=>[r1(b.x),r1(b.y)]),S.saws.map(w=>Math.round(w.a*1000)/1000),LEVERS.filter(l=>l.fuse).map(l=>S.burn[l.id]||0)]);
   if(REC.f.length>REC_MAX+200)REC.f.splice(0,200);
 }
 function recExport(){
@@ -2532,6 +2532,7 @@ function applyFrame(f){
   S.dead=f[16]&1?'magma':f[16]&2?'ice':null;S.won=!!(f[16]&4);
   remote.rtt=f[17]<0?null:f[17];S.time=f[18];
   R.ghost=f[9]!=null?{x:f[9],y:f[10]}:null;
+  LEVERS.filter(l=>l.fuse).forEach((l,k)=>S.burn[l.id]=f[25]?.[k]||0);
   (f[24]||[]).forEach((a,k)=>{if(S.saws[k])S.saws[k].a=a});
   (f[23]||[]).forEach(([x,y],k)=>{const b=S.boxes[k];if(b){b.x=b.sx=x;b.y=b.sy=y}});
 }
@@ -2570,7 +2571,7 @@ function rpUi(){
 Время ${(t/1000).toFixed(2)} с · кадр ${R.i+1}/${F.length} · попытка ${f[1]} · пинг ${f[17]<0?'?':f[17]+' мс'} · игровой таймер ${fmt(f[18])}
 Уголёк: ${f[2]==null?'нет данных':f[2]+', '+f[3]} · ввод ${arrows(f[8],0)}   Льдинка: ${f[5]==null?'нет данных':f[5]+', '+f[6]} · ввод ${arrows(f[8],3)}
 Сырая позиция напарника: ${f[9]==null?'—':f[9]+', '+f[10]+(f[11]>=0?' (на платформе '+f[11]+')':'')} — пунктирная рамка на поле
-${fr}${net}Рычаги ${LEVERS.map((l,k)=>l.id+'='+(f[12]>>k&1)).join(' ')} · кнопки ${BUTTONS.map((b,k)=>b.id+'='+(f[13]>>k&1)).join(' ')} · платформы ${PLATS.map((p,k)=>p.id+'='+f[14][k]).join(' ')}
+${fr}${net}Рычаги ${LEVERS.map((l,k)=>l.id+'='+(f[12]>>k&1)).join(' ')} · кнопки ${BUTTONS.map((b,k)=>b.id+'='+(f[13]>>k&1)).join(' ')} · платформы ${PLATS.map((p,k)=>p.id+'='+f[14][k]).join(' ')}${f[24]?.length?' · качели (наклон) '+f[24].join(' '):''}${f[25]?.length?' · фитиль '+LEVERS.filter(l=>l.fuse).map((l,k)=>l.id+' '+f[25][k]+'/'+l.fuse).join(' '):''}
 ${flags?'Состояние: '+flags+'\n':''}События ±0.5 с:
 ${ev.join('\n')||'  нет'}`;
 }
