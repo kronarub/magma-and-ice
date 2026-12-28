@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.7';
+const BUILD='2026-12-28.8';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -815,6 +815,32 @@ const LEVELS=[
   {id:'d1',x:21*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['b2','f1'],col:PURPLE,kind:'door'},
   {id:'d2',x:26*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['l2'],col:'#8fe388',kind:'door'},
  ]},
+{name:'Мостик',open:true,map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#........................b...#",
+"#.MI.........................#",
+"##########.......#####..######",
+"#............................#",
+"#............b...............#",
+"#............................#",
+"#...r.......r.............12.#",
+"############LL################",
+],
+ levers:[{id:'l1',c:28,r:9,dir:1,col:'#8fe388',once:true},{id:'f1',c:2,r:14,fuse:90,once:true,rope:[[80,478],[200,474],[300,462],[420,420],[536,326]]}],
+ buttons:[{id:'b1',c:19,r:14,col:GOLD},{id:'b2',c:19,r:9,col:PURPLE}],
+ plats:[
+  {id:'lift',x:22*T,y:15*T-16,w:2*T,h:16,dy:-4.5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
+  {id:'d1',x:7*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['b2','f1'],col:PURPLE,kind:'door'},
+  {id:'d2',x:5*T,y:6*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['l1'],col:'#8fe388',kind:'door'},
+ ],
+ saws:[{bridge:true,x:13.5*T,hw:3.5*T,ox:10*T,y:10*T,a0:0,ha:5/7,max:5/7,hold:'f1'}]},
 ];
 const SOON=Math.max(0,10-LEVELS.length); // заглушки «скоро» на карте
 let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,SAWS,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
@@ -860,7 +886,7 @@ function resetLevel(){
   S.gems=new Set();
   S.plats=PLATS.map(p=>({...p,x0:p.x,y0:p.y,fdy:0,corr:0,moving:false}));
   S.boxes=BOXES.map(mkBox);
-  S.saws=SAWS.map((w,i)=>({...w,i,a:w.hold?w.ha:w.a0}));
+  S.saws=SAWS.map((w,i)=>({...w,i,a:w.hold&&!w.bridge?w.ha:w.a0}));
   S.time=0;S.won=false;S.dead=null;S.deadT=0;S.deaths=0;S.rip=null;if(S.mode!=='guest')S.respawn=RULE==='respawn';for(const k in deadCause)delete deadCause[k];
   pendingLever={};remote.buf=[];remote.last=null;remote.seq=-1;
   particles.length=0;$('ovEnd').hidden=true;
@@ -1017,10 +1043,11 @@ function slopeUnder(b,reach){
 // Пока середина тела на склоне, уступ чуть выше поверхности (край пола наверху склона) не мешает
 const ledge=(b,sl,s)=>sl&&s.y>=sl.y-b.w/2-5&&!s.box;
 // ---- Качели: доска на опоре. a — наклон (плюс — правый конец ниже); сквозь доску можно пройти и запрыгнуть снизу
-const sawY=(w,x)=>w.y+(x-w.x)*w.a,SAWV=.02,SAWDEAD=20; // SAWDEAD — перевес, меньше которого доска держится как есть
+const sawY=(w,x)=>w.y+(x-(w.ox??w.x))*w.a,SAWV=.02,SAWDEAD=20; // SAWDEAD — перевес, меньше которого доска держится как есть
 function updateSaws(){
   const hs=heroRects();
   for(const w of S.saws){
+    if(w.bridge){w.a=approach(w.a,trigOn(w.hold)?w.ha:w.a0,SAWV);continue} // верёвочный мост: вес не чувствует, после фитиля один конец падает
     if(w.hold&&!trigOn(w.hold)){w.a=w.ha;continue} // стоит на подпорке, пока не сгорит фитиль
     const on=r=>{const cx=r.x+r.w/2;return Math.abs(cx-w.x)<=w.hw&&Math.abs(r.y+r.h-sawY(w,cx))<5};
     const bx=S.boxes.filter(on),hr=hs.filter(h=>on(h)||bx.some(b=>h.x<b.x+b.w&&h.x+h.w>b.x&&Math.abs(h.y+h.h-b.y)<4));
@@ -1045,6 +1072,7 @@ function moveX(b,onHit){
     if(!overlap(b,s)||ledge(b,sl,s))continue;
     if(b.slope&&!s.box&&b.y+b.h-s.y<=Math.abs(b.vx)+1){b.y=s.y-b.h;continue} // стык склона с полом
     if(s.box&&onHit&&onHit(s,dir))continue;
+    if(b.saw!=null&&!s.box&&b.y+b.h-s.y>0&&b.y+b.h-s.y<=12){b.y=s.y-b.h;continue} // с доски на край пола — как на ступеньку
     if(s.kind==='slab'&&b.y+b.h-s.y<=8&&b.y+b.h>=s.y){b.y=s.y-b.h;continue} // упавшая плита чуть выше пола — заходим на неё
     b.x=dir>0?s.x-b.w:s.x+s.w;b.vx=0;
   }
@@ -1685,7 +1713,7 @@ function recordWin(){
 let NETPROG=null; // у гостя на карте — прогресс хоста
 const progD=()=>S.mode==='guest'&&NETPROG?NETPROG:PROG.d;
 const isOpen=i=>i<LEVELS.length&&(i===0||!!LEVELS[i].open||!!progD()[i-1]||!!progD()[i]); // пройденный не запирается, даже если перед ним встал новый // open — уровень на пробу, открыт сразу
-const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[380,415],[525,450]]; // змейка в два ряда, дальше третий
+const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[380,415],[525,450],[680,415]]; // змейка в два ряда, дальше третий
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
@@ -2040,8 +2068,15 @@ function drawPlat(p,t){
 }
 function drawSaws(){
   for(const w of S.mode?S.saws:SAWS.map(w=>({...w,a:w.a0}))){
-    const base=w.y+w.hw*w.max; // пол под опорой
     ctx.save();
+    if(w.bridge){ // дощечки на двух верёвках
+      const x0=w.x-w.hw,x1=w.x+w.hw,n=14;ctx.strokeStyle='#14110b';ctx.lineWidth=1.5;ctx.fillStyle='#9a6b3c';
+      for(let i=0;i<n;i++){const xa=x0+(x1-x0)*i/n,xb=x0+(x1-x0)*(i+1)/n-2;ctx.beginPath();ctx.moveTo(xa,sawY(w,xa));ctx.lineTo(xb,sawY(w,xb));ctx.lineTo(xb,sawY(w,xb)+7);ctx.lineTo(xa,sawY(w,xa)+7);ctx.closePath();ctx.fill();ctx.stroke()}
+      ctx.strokeStyle='#c9a46a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x0,w.y-24);ctx.lineTo(x0,w.y);ctx.stroke();
+      if(!(S.mode&&trigOn(w.hold))){ctx.beginPath();ctx.moveTo(x1,w.y-24);ctx.lineTo(x1,w.y);ctx.stroke();ctx.beginPath();ctx.moveTo(x0,w.y-24);ctx.quadraticCurveTo(w.x,w.y-8,x1,w.y-24);ctx.stroke()}
+      ctx.restore();continue;
+    }
+    const base=w.y+w.hw*w.max; // пол под опорой
     if(w.hold&&!(S.mode&&trigOn(w.hold))){const x=w.x-w.hw*.7,y=sawY(w,x);ctx.fillStyle='#7a5430';ctx.fillRect(x-4,y+6,8,base-y-6)} // подпорка
     ctx.fillStyle='#6a6457';ctx.strokeStyle='#14110b';ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(w.x,w.y+4);ctx.lineTo(w.x+16,base);ctx.lineTo(w.x-16,base);ctx.closePath();ctx.fill();ctx.stroke();
