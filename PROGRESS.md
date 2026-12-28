@@ -1,6 +1,7 @@
-# Progress — 2026-12-26, build 2026-12-26.15
+# Progress — 2026-12-28, build 2026-12-28.1
 
 ## Done
+- Level 4 is now «Темнота» (`dark:true`): only Уголёк carries light, `i` tiles are ice steps drawn only for Льдинка online (faintly for both on one computer). Gems and doors glimmer in the dark. User picked this idea on 2026-12-28; not yet played by a human. Proposed next: "cranes" level (water turns lava at the bottom of a pit into a stone step), awaiting the user's answer.
 - Slopes and pushable blocks (build .15, in `dev`): map chars `/` (up to the right), `N` (down to the right), `X` (block). Heroes slide down unless running uphill. Blocks: whoever pushes drives it (positions in the `pos` packets), the host wins conflicts; a block that falls into liquid returns, and on levels with `keepBox` also when it drops off its tier. Ramps on levels 3, 5, 6, 9; block puzzle on level 3 (exits on a ledge). Bot passes all 10. Not tried by a human or on a phone.
 - 10 levels on the map (levels 3–10 added 2026-12-26), all built from existing mechanics. Each of 3–10 was passed by a scripted waypoint bot (7–24 s of game time); none has been played by a human, so real play time is unknown. Re-check with the autoplay test once it lands in dev.
 - Levels 4–10 were lengthened on 2026-12-26 (bot: 12–45 s each): latching "seal" levers (`once:true`) and `all:true` gates (every trigger needed, snapshot uses `platOn`), exits back at the start in 5, 9, 10. Levers passed again on a return trip must be `once:true`, or they switch off and shut a door.

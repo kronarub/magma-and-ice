@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-26.16';
+const BUILD='2026-12-28.1';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -564,32 +564,27 @@ const LEVELS=[
   {id:'gate1',x:14*T,y:11*T,w:T,h:4*T,dy:4*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'gate2',x:21*T,y:4*T,w:T,h:6*T,dy:-5*T,sp:2.5,trig:['l2'],col:GOLD,kind:'door'},
  ]},
-{name:'Два лифта',map:[
+{name:'Темнота',dark:true,map:[
 "##############################",
 "#............................#",
 "#............................#",
-"#........r...b...............#",
-"#.MI.........................#",
-"#########LL##WW#########...###",
+"#.....b..b...................#",
+"#MI..........................#",
+"####LL#LL#LL##...............#",
 "#............................#",
+"#...............ii...........#",
 "#............................#",
+"#..................ii...r....#",
 "#............................#",
-"#...........r.........r......#",
-"###...######LL####AA####...###",
+"#.........r...r.......ii.....#",
 "#............................#",
-"#............................#",
-"#............................#",
-"#12...........b.....b........#",
-"##############WW##############",
+"#.......ii..ii..ii.......ii..#",
+"#12.........................b#",
+"######WWWWWWWWWWWW############",
 ],
- levers:[{id:'l1',c:15,r:9,dir:1,col:'#8fe388',once:true},{id:'s1',c:28,r:9,dir:1,col:'#ff6fb0',once:true},{id:'s2',c:28,r:14,dir:1,col:'#ff6fb0',once:true}],
- buttons:[{id:'b1',c:8,r:14,col:GOLD},{id:'b2',c:8,r:9,col:GOLD},{id:'b3',c:22,r:9,col:PURPLE},{id:'b4',c:20,r:4,col:PURPLE}],
- plats:[
-  {id:'lift1',x:3*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b1','b2'],col:GOLD,kind:'lift'},
-  {id:'lift2',x:24*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b3','b4'],col:PURPLE,kind:'lift'},
-  {id:'gate',x:17*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:2.5,trig:['l1'],col:'#8fe388',kind:'door'},
-  {id:'seal',x:5*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['s1','s2'],all:true,col:'#ff6fb0',kind:'door'},
- ]},
+ levers:[],
+ buttons:[],
+ plats:[]},
 {name:'Кислотный мост',map:[
 "##############################",
 "#............................#",
@@ -752,9 +747,9 @@ const LEVELS=[
  ]},
 ];
 const SOON=10-LEVELS.length; // заглушки «скоро» на карте
-let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,KEEPBOX,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
+let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
 function loadLevel(i){
-  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;
+  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;DARK=!!L.dark;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;
   tiles=MAP.map(r=>r.split(''));BOXES=[];GEMS=[];EXITS={};STARTS={};
   tiles.forEach((row,r)=>row.forEach((ch,c)=>{
     if(ch==='r'||ch==='b'){GEMS.push({id:c+'_'+r,type:ch==='r'?'magma':'ice',x:c*T+8,y:r*T+8,w:16,h:16});row[c]='.'}
@@ -767,7 +762,7 @@ function loadLevel(i){
 }
 loadLevel(0);
 const tileAt=(c,r)=>(c<0||r<0||c>=COLS||r>=ROWS)?'#':tiles[r][c];
-const solidCh=ch=>ch==='#'||ch==='L'||ch==='W'||ch==='A';
+const solidCh=ch=>ch==='#'||ch==='L'||ch==='W'||ch==='A'||ch==='i'; // 'i' — ледяная ступень в тёмном уровне
 const KILLS={L:'ice',W:'magma',A:'both'};
 const SLOPE={'/':-1,N:1}; // склоны 45°: '/' — подъём вправо, 'N' — спуск вправо; число — куда скатываются
 const BOX_S=30,PUSH=1.6,SLIDE=2.2,BOXSLIDE=2; // передвижной блок ('X'): размер и скорости
@@ -1846,10 +1841,12 @@ function fit(src,ver){
   if(!f||f.ver!==ver||f.c.width!==cv.width){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;c.getContext('2d').drawImage(src,0,0,c.width,c.height);fitted.set(src,f={c,ver})}
   return f.c;
 }
+const iceSteps=[];
 function buildStatic(){
-  wallVer++;wl.clearRect(0,0,W,H);liquids.length=0;
+  wallVer++;wl.clearRect(0,0,W,H);liquids.length=0;iceSteps.length=0;
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
-    const ch=tileAt(c,r);if(!solidCh(ch)&&!SLOPE[ch])continue;
+    const ch=tileAt(c,r);if(ch==='i'){iceSteps.push({c,r});continue} // в стены не рисуются: их видно не всем
+    if(!solidCh(ch)&&!SLOPE[ch])continue;
     const x=c*T,y=r*T,d=SLOPE[ch];
     if(d){wl.save();wl.beginPath();wl.moveTo(x,y+T);wl.lineTo(x+T,y+T);wl.lineTo(d<0?x+T:x,y);wl.closePath();wl.clip()}
     wl.fillStyle='#2c271b';wl.fillRect(x,y,T,T);
@@ -2111,6 +2108,30 @@ function ambient(){
 }
 const remoteRender={walk:0,lastX:0};
 let hudAt=-10;
+// ---- Темнота: светит Уголёк; самоцветы и двери чуть мерцают; ледяные ступени видит Льдинка
+let darkC=null,lightC=null,darkHint=-1;
+function lightSprite(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.55,'rgba(0,0,0,.92)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return c}
+function drawDark(rv,rtype){
+  if(!darkC){darkC=document.createElement('canvas');darkC.width=W/2;darkC.height=H/2;lightC=lightSprite()}
+  const x=darkC.getContext('2d');x.setTransform(.5,0,0,.5,0,0);
+  x.globalCompositeOperation='copy';x.fillStyle='rgba(6,5,10,.97)';x.fillRect(0,0,W,H);
+  x.globalCompositeOperation='destination-out';
+  const lamp=(px,py,r)=>x.drawImage(lightC,px-r,py-r,r*2,r*2);
+  const online=!REPLAY&&(S.mode==='host'||S.mode==='guest');
+  for(const ty of ['magma','ice']){
+    const h=online&&ty===rtype?(remote.last&&remote.last.a?rv:null):S.mode?(S.heroes[ty].alive?S.heroes[ty]:null):STARTS[ty];
+    if(h)lamp(h.x+HW/2,h.y+HH/2,ty==='magma'?T*4.6:T*1.5);
+  }
+  for(const g of GEMS)if(!S.gems.has(g.id))lamp(g.x+8,g.y+8,T*.7);
+  for(const k in EXITS){const e=EXITS[k];lamp(e.x+e.w/2,e.y+e.h/2,T*1.2)}
+  ctx.drawImage(darkC,0,0,W,H);
+  const see=!online||S.me==='ice';
+  if(see){ctx.globalAlpha=online?.95:.42;
+    for(const s of iceSteps){const px=s.c*T,py=s.r*T;ctx.fillStyle='#2f6f93';ctx.fillRect(px,py,T,11);ctx.fillStyle='#bff3ff';ctx.fillRect(px,py,T,3)}
+    ctx.globalAlpha=1}
+  if(S.mode&&!REPLAY&&darkHint!==LV+':'+S.mode){darkHint=LV+':'+S.mode;toast(online?(S.me==='ice'?'Темно. Ледяные ступени видите только вы — подсказывайте Угольку':'Темно. Ваш свет нужен Льдинке, а ступени видит только она'):'Темно: светит Уголёк. Ступени льда еле видны')}
+}
 function draw(t){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.drawImage(sceneLayer(),0,0,W,H);
@@ -2144,6 +2165,7 @@ function draw(t){
   }
   for(const p of particles){ctx.globalAlpha=Math.min(1,p.life/25);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}
   ctx.globalAlpha=1;
+  if(DARK)drawDark(rv,rtype);else darkHint=-1;
   if(S.dead){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H)}
   if(Math.abs(frameN-hudAt)>=10){hudAt=frameN;updateHud()} // по счётчику тиков: кадры рисуются не на каждый тик
 }
