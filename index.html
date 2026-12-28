@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.4';
+const BUILD='2026-12-28.5';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -821,13 +821,18 @@ function inputFor(type){
 
 // ================== Показ прохождения ==================
 // Бот идёт по маршруту из routes.js и «нажимает» влево, вправо и прыжок; физика и мир — обычные.
+let thinking=false;
 let DEMO=null; // {plan, st: номер точки каждого героя, inp: что сейчас нажато}
-function loadRoutes(){
-  return window.ROUTES?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='routes.js?v='+BUILD;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('routes.js не загрузился'))};document.head.append(s)});
-}
+const loadScript=(file,ready)=>ready?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=file+'?v='+BUILD;s.onload=ok;s.onerror=()=>{s.remove();no(new Error(file+' не загрузился'))};document.head.append(s)});
+const loadBot=()=>Promise.all([loadScript('routes.js',window.ROUTES),loadScript('brain.js',window.Brain)]);
+// в тёмном уровне вместо готового маршрута играет brain.js: знает только увиденное
+const brainApi={S,lv:()=>LV,dark:()=>DARK,tileAt:(c,r)=>tileAt(c,r),gems:()=>GEMS,exits:()=>EXITS,solid:(c,r)=>solidCh(tileAt(c,r)),restart:()=>restart(),log,particles,
+  stepHero,updateButtons:()=>updateButtons(),updatePlats:()=>updatePlats(),updateBoxes:()=>updateBoxes(),
+  leverInteract:h=>leverInteract(h),gemCheck:h=>gemCheck(h),hazardAt:h=>hazardAt(h),exitCheck:h=>exitCheck(h)};
 function demoReset(){
+  if(DARK&&!DEMO?.route){DEMO={brain:window.Brain.create(brainApi),inp:{magma:NOIN,ice:NOIN}};return}
   const feet=t=>Math.round((S.heroes[t].y+S.heroes[t].h)/T),col=t=>Math.floor((S.heroes[t].x+11)/T);
-  DEMO={plan:window.ROUTES[LV]({S,T,feet,col}),st:{magma:0,ice:0},hop:{},inp:{magma:NOIN,ice:NOIN}};
+  DEMO={route:DEMO?.route,plan:window.ROUTES[LV]({S,T,feet,col}),st:{magma:0,ice:0},hop:{},inp:{magma:NOIN,ice:NOIN}};
 }
 function demoWalk(t,tx,row,how,at){ // how: 'push' — толкать блок, 'jump' — прыгнуть левее колонки at, 'hop' — дойти и подпрыгнуть за самоцветом
   const push=how==='push'; // дойти до колонки и встать: true, когда на месте
@@ -856,6 +861,11 @@ function demoWalk(t,tx,row,how,at){ // how: 'push' — толкать блок, 
   DEMO.inp[t]=inp;return false;
 }
 function demoStep(){
+  if(DEMO.brain){
+    thinking=true;
+    try{DEMO.inp=DEMO.brain.step()}finally{thinking=false}
+    return;
+  }
   for(const t of ['magma','ice']){
     const w=DEMO.plan[t][DEMO.st[t]];DEMO.inp[t]=NOIN;
     if(!w)continue;
@@ -1610,12 +1620,12 @@ function pickLevel(i){
 }
 let demoPick=false; // на карте нажата «Показать прохождение»
 $('bDemo').onclick=()=>{demoPick=!demoPick;$('bDemo').setAttribute('aria-pressed',demoPick);renderMap()};
-async function showDemo(i){
+async function showDemo(i,route){ // route: идти по готовому маршруту и в темноте (tests/bot.js)
   if(S.mode!=='local'||!LEVELS[i])return false;
-  try{await loadRoutes()}catch(e){log(e.message);toast('Не удалось загрузить прохождение');return false}
+  try{await loadBot()}catch(e){log(e.message);toast('Не удалось загрузить прохождение');return false}
   if(S.mode!=='local')return false;
   log('Показ прохождения: уровень',i+1,LEVELS[i].name);
-  DEMO=null;loadLevel(i);S.ep=0;resetLevel();demoReset();keys.clear();S.started=true;closeMap();
+  DEMO=null;loadLevel(i);S.ep=0;resetLevel();DEMO={route};demoReset();keys.clear();S.started=true;closeMap();
   toast('Играет бот. Выйти: пауза, «К карте уровней»');return true;
 }
 function toMap(){ // с экрана победы или паузы
@@ -1790,7 +1800,7 @@ function updateHud(){
 let AC=null;
 function unlockAudio(){try{AC=AC||new AudioContext();AC.resume()}catch{}}
 function sfx(k){
-  if(!AC)return;
+  if(!AC||thinking)return; // thinking: бот пробует ходы в уме
   const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
   const P={jump:[520,780,.09,'square',.04],gem:[880,1320,.15,'triangle',.08],lever:[200,140,.08,'square',.05],die:[300,60,.4,'sawtooth',.07],win:[523,1046,.6,'triangle',.08]}[k];
   if(!P)return;
@@ -2159,6 +2169,12 @@ function drawDark(rv,rtype){
     ctx.globalAlpha=1}
   if(S.mode&&!REPLAY&&darkHint!==LV+':'+S.mode){darkHint=LV+':'+S.mode;toast(online?(S.me==='ice'?'Темно. Ледяные ступени видите только вы — подсказывайте Угольку':'Темно. Ваш свет нужен Льдинке, а ступени видит только она'):'Темно: светит Уголёк. Ступени льда еле видны')}
 }
+function drawSay({who,text}){ // реплика бота над героем
+  const h=S.heroes[who];ctx.font='600 14px "Golos Text",sans-serif';ctx.textAlign='center';
+  const w=ctx.measureText(text).width+16,x=Math.max(w/2+4,Math.min(W-w/2-4,h.x+HW/2)),y=Math.max(24,h.y-30);
+  ctx.fillStyle='rgba(21,18,14,.92)';ctx.fillRect(x-w/2,y-15,w,22);
+  ctx.fillStyle=who==='magma'?'#ff9a55':'#9fe4ff';ctx.fillText(text,x,y+1);
+}
 function draw(t){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.drawImage(sceneLayer(),0,0,W,H);
@@ -2193,6 +2209,7 @@ function draw(t){
   for(const p of particles){ctx.globalAlpha=Math.min(1,p.life/25);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}
   ctx.globalAlpha=1;
   if(DARK)drawDark(rv,rtype);else darkHint=-1;
+  if(DEMO?.brain?.say)drawSay(DEMO.brain.say);
   if(S.dead){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H)}
   if(Math.abs(frameN-hudAt)>=10){hudAt=frameN;updateHud()} // по счётчику тиков: кадры рисуются не на каждый тик
 }
@@ -2217,7 +2234,7 @@ function recStat(){
 const rtNow=()=>Math.round(performance.now()-REC.t0);
 function recReset(){REC.f.length=0;REC.e.length=0;REC.s.length=0;REC.t0=performance.now();NS.corrN=NS.leverHold=NS.seqSkip=0;NS.platDiffMax=0}
 function recEvent(dir,n,d){
-  if(REPLAY||n==='pos'||(n==='ev'&&d&&(d.t==='ping'||d.t==='pong')))return;
+  if(REPLAY||thinking||n==='pos'||(n==='ev'&&d&&(d.t==='ping'||d.t==='pong')))return;
   REC.e.push([rtNow(),dir,n,d]);if(REC.e.length>6000)REC.e.splice(0,1000);
 }
 const r1=v=>Math.round(v*10)/10;
