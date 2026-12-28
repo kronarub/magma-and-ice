@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.12';
+const BUILD='2026-12-28.13';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -613,7 +613,7 @@ const LEVELS=[
 "#...........r................#",
 "#.....................b......#",
 "#............................#",
-"##...#######AA########WW######",
+"##...#######AA########WW###..#",
 "#............................#",
 "#............................#",
 "#............................#",
@@ -625,7 +625,7 @@ const LEVELS=[
 "#MI..12...r...b........./#####",
 "########AA##AA##AA##AA########",
 ],
- levers:[{id:'l1',c:10,r:9,dir:-1,col:'#8fe388',once:true},{id:'s1',c:27,r:4,dir:1,col:'#ff6fb0',once:true}],
+ levers:[{id:'l1',c:10,r:9,dir:-1,col:'#8fe388',once:true},{id:'s1',c:25,r:4,dir:1,col:'#ff6fb0',once:true}],
  buttons:[{id:'b1',c:7,r:9,col:GOLD},{id:'b2',c:7,r:4,col:GOLD}],
  plats:[
   {id:'lift',x:2*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b1','b2'],col:GOLD,kind:'lift'},
@@ -675,16 +675,16 @@ const LEVELS=[
 "#............................#",
 "#............................#",
 "#............................#",
-"#12........r.........r.......#",
+"#12........r.........rX......#",
 "##########LLLL################",
 ],
- levers:[{id:'s1',c:28,r:14,dir:1,col:'#ff6fb0',once:true},{id:'s2',c:1,r:9,dir:1,col:'#ff6fb0',once:true}],
- buttons:[{id:'b1',c:17,r:14,col:GOLD},{id:'b2',c:17,r:9,col:PURPLE},{id:'b3',c:23,r:9,col:'#8fe388'},{id:'b4',c:16,r:4,col:'#8fe388'}],
+ levers:[{id:'s2',c:1,r:9,dir:1,col:'#ff6fb0',once:true}],
+ buttons:[{id:'b1',c:17,r:14,col:GOLD},{id:'b2',c:17,r:9,col:PURPLE},{id:'b3',c:23,r:9,col:'#8fe388'},{id:'b4',c:16,r:4,col:'#8fe388'},{id:'b5',c:28,r:14,col:'#ff6fb0'}],
  plats:[
   {id:'lift1',x:3*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
   {id:'lift2',x:24*T,y:14*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b2'],col:PURPLE,kind:'lift'},
   {id:'lift3',x:19*T,y:9*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b3','b4'],col:'#8fe388',kind:'lift'},
-  {id:'seal',x:5*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['s1','s2'],all:true,col:'#ff6fb0',kind:'door'},
+  {id:'seal',x:5*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['b5','s2'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
 {name:'Обмен',map:[
 "##############################",
@@ -713,12 +713,12 @@ const LEVELS=[
   {id:'doorR2',x:27*T,y:6*T,w:T,h:4*T,dy:5*T,sp:3,trig:['l2'],col:'#ff8a5a',kind:'door'},
   {id:'ladder',x:12*T,y:4*T,w:T,h:4*T,dy:-4*T,sp:3,trig:['s1'],col:'#ff6fb0',kind:'door'},
  ]},
-{name:'Лабиринт',map:[
+{name:'Лабиринт',keepBox:true,map:[
 "##############################",
 "#............................#",
 "#............................#",
 "#...........r.........b......#",
-"#............................#",
+"#.......X....#...............#",
 "##...#################WW######",
 "#............................#",
 "#............................#",
@@ -732,11 +732,11 @@ const LEVELS=[
 "#######LL#WW########AA########",
 ],
  levers:[{id:'l1',c:11,r:9,dir:-1,col:'#8fe388',once:true},{id:'s1',c:27,r:4,dir:1,col:'#ff6fb0',once:true}],
- buttons:[{id:'b1',c:12,r:14,col:GOLD},{id:'b2',c:18,r:14,col:GOLD},{id:'b3',c:7,r:9,col:PURPLE},{id:'b4',c:7,r:4,col:PURPLE},{id:'b5',c:10,r:4,col:'#ff8a5a'},{id:'b6',c:17,r:4,col:'#ff8a5a'}],
+ buttons:[{id:'b1',c:12,r:14,col:GOLD},{id:'b2',c:18,r:14,col:GOLD},{id:'b3',c:7,r:9,col:PURPLE},{id:'b4',c:7,r:4,col:PURPLE},{id:'b5',c:12,r:4,col:'#ff8a5a'}],
  plats:[
   {id:'d1',x:15*T,y:11*T,w:T,h:4*T,dy:4*T,sp:8,trig:['b1','b2'],col:GOLD,kind:'door'},
   {id:'lift',x:2*T,y:9*T,w:3*T,h:T,dy:-4*T,sp:2,trig:['b3','b4'],col:PURPLE,kind:'lift'},
-  {id:'d2',x:14*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['b5','b6'],col:'#ff8a5a',kind:'door'},
+  {id:'d2',x:14*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['b5'],col:'#ff8a5a',kind:'door'},
   {id:'d3',x:20*T,y:1*T,w:T,h:4*T,dy:-4*T,sp:8,trig:['l1'],col:'#8fe388',kind:'door'},
   {id:'seal',x:3*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['s1'],all:true,col:'#ff6fb0',kind:'door'},
  ]},
@@ -2103,7 +2103,7 @@ function drawPlat(p,t){
   ctx.restore();
   ctx.fillStyle=p.col;
   if(p.kind==='lift')for(const dx of [p.w/2-18,p.w/2+18]){ctx.beginPath();ctx.moveTo(x+dx-5,y+p.h/2+3);ctx.lineTo(x+dx,y+p.h/2-4);ctx.lineTo(x+dx+5,y+p.h/2+3);ctx.fill()}
-  else if(p.all){ctx.strokeStyle=p.col;p.trig.forEach((id,k)=>{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16-k*16,5,0,7);ctx.fillStyle=leverState(id)?p.col:'#1b170f';ctx.fill();ctx.stroke()})} // по огоньку на каждую печать
+  else if(p.all){ctx.strokeStyle=p.col;p.trig.forEach((id,k)=>{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16-k*16,5,0,7);ctx.fillStyle=trigOn(id)?p.col:'#1b170f';ctx.fill();ctx.stroke()})} // по огоньку на каждую печать
   else{ctx.beginPath();ctx.arc(x+p.w/2,y+p.h-16,4,0,7);ctx.fill()}
   ctx.restore();
 }
