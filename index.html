@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.6';
+const BUILD='2026-12-28.7';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -789,6 +789,32 @@ const LEVELS=[
  buttons:[{id:'b1',c:3,r:13,col:GOLD}],
  plats:[{id:'d1',x:2*T,y:11*T,w:T,h:4*T,dy:-4*T,sp:4,trig:['b1'],col:GOLD,kind:'door'}],
  saws:[{x:10*T,y:15*T-48,hw:3*T,a0:-.5,max:.5,stop:52,hold:'f1',ha:.5}]},
+{name:'Плита',open:true,map:[
+"##############################",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#............................#",
+"#.............b.....b........#",
+"#............................#",
+"###..#######.....#############",
+"#............................#",
+"#........................r...#",
+"#............................#",
+"#12...........r............MI#",
+"############LLLLL#############",
+],
+ levers:[{id:'l2',c:26,r:9,dir:1,col:'#8fe388',once:true},{id:'f1',c:24,r:14,fuse:90,once:true,rope:[[780,478],[700,474],[610,478],[548,470],[520,400],[500,336]]}],
+ buttons:[{id:'b1',c:7,r:14,col:GOLD},{id:'b2',c:19,r:9,col:PURPLE}],
+ plats:[
+  {id:'lift',x:3*T,y:15*T-16,w:2*T,h:16,dy:-4.5*T,sp:2,trig:['b1'],col:GOLD,kind:'lift'},
+  {id:'slab',x:12*T,y:10*T,w:5*T,h:16,dy:156,sp:5,trig:['f1'],col:'#c9a46a',kind:'slab'},
+  {id:'d1',x:21*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['b2','f1'],col:PURPLE,kind:'door'},
+  {id:'d2',x:26*T,y:11*T,w:T,h:4*T,dy:4*T,sp:4,trig:['l2'],col:'#8fe388',kind:'door'},
+ ]},
 ];
 const SOON=Math.max(0,10-LEVELS.length); // заглушки «скоро» на карте
 let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,SAWS,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
@@ -1019,6 +1045,7 @@ function moveX(b,onHit){
     if(!overlap(b,s)||ledge(b,sl,s))continue;
     if(b.slope&&!s.box&&b.y+b.h-s.y<=Math.abs(b.vx)+1){b.y=s.y-b.h;continue} // стык склона с полом
     if(s.box&&onHit&&onHit(s,dir))continue;
+    if(s.kind==='slab'&&b.y+b.h-s.y<=8&&b.y+b.h>=s.y){b.y=s.y-b.h;continue} // упавшая плита чуть выше пола — заходим на неё
     b.x=dir>0?s.x-b.w:s.x+s.w;b.vx=0;
   }
   // высокая сторона склона — стенка
@@ -1658,7 +1685,7 @@ function recordWin(){
 let NETPROG=null; // у гостя на карте — прогресс хоста
 const progD=()=>S.mode==='guest'&&NETPROG?NETPROG:PROG.d;
 const isOpen=i=>i<LEVELS.length&&(i===0||!!LEVELS[i].open||!!progD()[i-1]||!!progD()[i]); // пройденный не запирается, даже если перед ним встал новый // open — уровень на пробу, открыт сразу
-const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[380,415]]; // змейка в два ряда, дальше третий
+const NODES=[[90,120],[235,90],[380,130],[525,90],[680,125],[680,290],[525,315],[380,275],[235,315],[90,285],[235,450],[380,415],[525,450]]; // змейка в два ряда, дальше третий
 const SVGNS='http://www.w3.org/2000/svg';
 function svgEl(n,a,t){const e=document.createElementNS(SVGNS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e}
 function renderMap(){
@@ -1992,6 +2019,12 @@ function drawLiquids(t){
 }
 function drawPlat(p,t){
   const x=p.x,y=p.y;
+  if(p.kind==='slab'){ // каменная плита; пока цела подпорка — под ней раскос
+    if(Math.abs(y-(p.y0??y))<1){ctx.save();ctx.strokeStyle='#7a5430';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x+p.w+4,15*T);ctx.lineTo(x+p.w-44,y+p.h);ctx.stroke();ctx.restore()}
+    ctx.save();rr(x+1,y,p.w-2,p.h,3);ctx.fillStyle='#8d877a';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#14110b';ctx.stroke();
+    ctx.fillStyle='#b4ae9e';ctx.fillRect(x+3,y+2,p.w-6,3);ctx.fillStyle='#6a6457';for(let i=1;i<5;i++)ctx.fillRect(x+i*p.w/5-1,y+2,2,p.h-4);
+    ctx.restore();return;
+  }
   ctx.save();
   if(p.moving)glow('plat'+p.w+'x'+p.h,p.col,16,x+1,y+1,p.w-2,p.h-2,box(p.w-2,p.h-2,5));
   rr(x+1,y+1,p.w-2,p.h-2,5);ctx.fillStyle='#302a1d';ctx.fill();
