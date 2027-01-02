@@ -27,7 +27,7 @@ function solveInPage({lv,needGems,maxMoves,K,cap,reachOnly}){
   S.mode='local';g.pickLevel(lv); // без клика по кнопке: иначе включится звук и каждый прыжок бота создаст узел WebAudio
   if(g.LV!==lv){B.loadLevel(lv);B.resetLevel();S.started=true} // уровень ещё закрыт на карте
   const L=B.level(),T=32,H=['magma','ice'].map(t=>S.heroes[t]);
-  const F=['x','y','vx','vy','onGround','alive','slope','face','saw','coyote','jumpBuf','prevJ','sq','atExit','walk'];
+  const F=['x','y','vx','vy','onGround','alive','slope','face','saw','soft','coyote','jumpBuf','prevJ','sq','atExit','walk'];
   const save=()=>({h:H.map(h=>{const o=F.map(k=>h[k]);o.push(S.plats.indexOf(h.standOn),S.boxes.indexOf(h.standOn));return o}),b:S.boxes.map(b=>({...b,standOn:S.plats.indexOf(b.standOn),on:S.boxes.indexOf(b.standOn)})),
     l:{...S.levers},w:S.saws.map(w=>w.a),bn:{...S.burn},g:[...S.gems],p:S.plats.map(p=>[p.y,p.fdy,p.moving,p.x,p.fdx||0])});
   function load(s){

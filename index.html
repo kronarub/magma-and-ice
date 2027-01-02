@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2026-12-28.13';
+const BUILD='2027-01-02.1';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -903,7 +903,7 @@ let paused=false;const deadCause={};
 let RULE='restart';try{if(localStorage.getItem('mi-rule')==='respawn')RULE='respawn'}catch{} // если герой погиб: уровень заново или возрождение у старта // пауза: локально мир стоит, по сети только свой ввод выключен
 // drive — сколько кадров блок ведём мы и шлём напарнику; ext — сколько кадров берём его положение у напарника
 function mkBox(b){return{box:true,x:b.x,y:b.y,w:BOX_S,h:BOX_S,x0:b.x,y0:b.y,px:b.x,py:b.y,sx:b.x,sy:b.y,tx:b.x,ty:b.y,vx:0,vy:0,fdx:0,fdy:0,onGround:false,standOn:null,slope:0,saw:null,drive:0,ext:0}}
-function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,slope:0,saw:null,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
+function mkHero(type){const s=STARTS[type];return{type,x:s.x,y:s.y,w:HW,h:HH,vx:0,vy:0,onGround:false,standOn:null,alive:true,slope:0,saw:null,soft:false,face:type==='magma'?1:-1,coyote:0,jumpBuf:0,prevJ:false,sq:0,atExit:false,walk:0}}
 function resetLevel(){
   S.heroes={magma:mkHero('magma'),ice:mkHero('ice')};
   S.levers=Object.fromEntries(LEVERS.map(l=>[l.id,false]));
@@ -1024,6 +1024,22 @@ function updateFuses(){
   }
 }
 const platOn=p=>p.all?p.trig.every(trigOn):p.trig.some(trigOn); // all — ворота «печати»: нужны все триггеры разом
+// Платформа едет вверх: кто на ней упирается головой в пол яруса, того подвигаем в проём, а сама она ждёт
+const hitsWall=(x,y,w,h)=>{for(let r=Math.floor(y/T);r<=Math.floor((y+h-.001)/T);r++)for(let c=Math.floor(x/T);c<=Math.floor((x+w-.001)/T);c++)if(solidCh(tileAt(c,r)))return true;return false};
+function clearAbove(p,up){
+  const rides=r=>r.x<p.x+p.w&&r.x+r.w>p.x&&Math.abs(r.y+r.h-p.y)<3;
+  const boxes=S.boxes.filter(rides),onBox=h=>boxes.some(b=>h.x<b.x+b.w&&h.x+h.w>b.x&&Math.abs(h.y+h.h-b.y)<3);
+  const mine=localTypes().map(t=>S.heroes[t]).filter(h=>h.alive);
+  let free=true;
+  for(const h of heroRects().concat(boxes)){
+    if(!h.box&&!rides(h)&&!onBox(h))continue;
+    if(!hitsWall(h.x,h.y-up,h.w,h.h)||hitsWall(h.x,h.y,h.w,h.h))continue;
+    free=false;
+    const d=Math.sign(p.x+p.w/2-(h.x+h.w/2))*2;
+    if(d&&mine.includes(h)&&!hitsWall(h.x+d,h.y,h.w,h.h))h.x+=d; // своего героя двигаем сами, напарник — у себя
+  }
+  return free;
+}
 function updatePlats(){
   const hs=heroRects();
   for(const p of S.plats){
@@ -1034,6 +1050,7 @@ function updatePlats(){
       const r={x:p.x,y:ny,w:p.w,h:p.h};
       if(hs.concat(S.boxes).some(h=>overlap(r,h)&&h.y>=p.y+p.h-1))ny=p.y;
     }
+    if(ny<p.y&&!clearAbove(p,p.y-ny))ny=p.y;
     ny+=p.corr;p.corr=0; // поправка от хоста важнее правила «не давить»: иначе мир может разойтись навсегда
     p.fdy=ny-p.y;p.moving=Math.abs(p.fdy)>.01;p.y=ny;
   }
@@ -1079,16 +1096,26 @@ function slopeUnder(b,reach){
 const ledge=(b,sl,s)=>sl&&s.y>=sl.y-b.w/2-5&&!s.box;
 // ---- Качели: доска на опоре. a — наклон (плюс — правый конец ниже); сквозь доску можно пройти и запрыгнуть снизу
 const sawY=(w,x)=>w.y+(x-(w.ox??w.x))*w.a,SAWV=.02,SAWDEAD=20; // SAWDEAD — перевес, меньше которого доска держится как есть
+const onSaw=(w,r)=>{const cx=r.x+r.w/2;return Math.abs(cx-w.x)<=w.hw&&Math.abs(r.y+r.h-sawY(w,cx))<5};
+function sawLoad(w,hs){ // t — перевес (плюс — вправо), n — сколько тел на доске
+  const bx=S.boxes.filter(b=>onSaw(w,b)),hr=hs.filter(h=>onSaw(w,h)||bx.some(b=>h.x<b.x+b.w&&h.x+h.w>b.x&&Math.abs(h.y+h.h-b.y)<4));
+  let t=0;for(const b of bx)t+=2*(b.x+b.w/2-w.x);for(const h of hr)t+=h.x+h.w/2-w.x; // блок вдвое тяжелее героя
+  return{t,n:bx.length+hr.length};
+}
+// Конец доски под героем ещё идёт вниз (или пойдёт под его весом) — толкаться не от чего, прыжок слабый
+function sawGives(w,h){
+  if(w.bridge||(w.hold&&!trigOn(w.hold)))return false;
+  const side=Math.sign(h.x+h.w/2-w.x),{t}=sawLoad(w,heroRects());
+  return Math.abs(t)>SAWDEAD&&Math.sign(t)===side&&w.a*side<w.max-.005;
+}
 function updateSaws(){
   const hs=heroRects();
   for(const w of S.saws){
     if(w.bridge){w.a=approach(w.a,trigOn(w.hold)?w.ha:w.a0,SAWV);continue} // верёвочный мост: вес не чувствует, после фитиля один конец падает
     if(w.hold&&!trigOn(w.hold)){w.a=w.ha;continue} // стоит на подпорке, пока не сгорит фитиль
-    const on=r=>{const cx=r.x+r.w/2;return Math.abs(cx-w.x)<=w.hw&&Math.abs(r.y+r.h-sawY(w,cx))<5};
-    const bx=S.boxes.filter(on),hr=hs.filter(h=>on(h)||bx.some(b=>h.x<b.x+b.w&&h.x+h.w>b.x&&Math.abs(h.y+h.h-b.y)<4));
-    let t=0;for(const b of bx)t+=2*(b.x+b.w/2-w.x);for(const h of hr)t+=h.x+h.w/2-w.x; // блок вдвое тяжелее героя
+    const {t,n}=sawLoad(w,hs);
     if(t>SAWDEAD)w.a=approach(w.a,w.max,SAWV);else if(t<-SAWDEAD)w.a=approach(w.a,-w.max,SAWV);
-    else if(!bx.length&&!hr.length)w.a=approach(w.a,w.a0,SAWV); // пустая доска возвращается
+    else if(!n)w.a=approach(w.a,w.a0,SAWV); // пустая доска возвращается
   }
 }
 function sawLand(b,py,was,ground){ // ground: шли по полу — на низкий край доски заходим как на ступеньку
@@ -1149,7 +1176,7 @@ function boxBlocked(b,px,py){ // напарника и второго героя
   return heroRects().some(h=>overlap(b,h)&&!overlap({x:px,y:py,w:b.w,h:b.h},h));
 }
 function pushBox(b,dir,h){
-  if(S.mode==='guest'&&b.ext>0)return false; // этот блок сейчас толкает хост
+  if(sunk(b)||S.mode==='guest'&&b.ext>0)return false; // этот блок сейчас толкает хост
   const px=b.x,py=b.y,vx=b.vx;
   b.vx=dir*(h.slope===-dir?PUSH*.75:PUSH);moveX(b);
   const sl=b.onGround&&slopeUnder(b,8);if(sl)b.y=sl.y-b.h;
@@ -1161,9 +1188,17 @@ function pushBox(b,dir,h){
   return true;
 }
 function resetBox(b){burst(b.x+b.w/2,b.y+b.h,'ice',8,2);Object.assign(b,mkBox({x:b.x0,y:b.y0}),{drive:b.drive})} // drive сохраняется: напарник тоже узнаёт о возврате
+// Камень в луже тонет и ложится на дно: верх вровень с полом, по нему можно пройти. Достать нельзя.
+// Состояние нигде не хранится — видно по положению, поэтому сеть и запись передают его как есть.
+const sunk=b=>!!KILLS[tileAt(Math.floor((b.x+b.w/2)/T),Math.floor((b.y+b.h-1)/T))];
+function sinkBox(b,c,r){
+  burst(b.x+b.w/2,r*T,tileAt(c,r)==='L'?'magma':'ice',14,3);sfx('lever');
+  b.x=c*T+1;b.y=r*T;b.vx=b.vy=0;b.onGround=true;b.standOn=null;b.slope=0;b.saw=null;dirty=true;
+}
 function updateBoxes(){
   for(const b of S.boxes){
     if(b.drive>0)b.drive--;
+    if(b.ext===0&&sunk(b)){b.vx=b.vy=b.fdx=b.fdy=0;b.px=b.x;b.py=b.y;b.sx+=(b.x-b.sx)*.15;b.sy+=(b.y-b.sy)*.15;continue}
     if(b.ext>0){b.ext--;b.x=b.tx;b.y=b.ty;b.vx=b.vy=0;b.onGround=true;b.standOn=null;b.slope=0}
     else{
       if(b.standOn){b.x+=b.standOn.fdx||0;b.y+=b.standOn.fdy||0}
@@ -1175,9 +1210,9 @@ function updateBoxes(){
       const y0=b.y;b.vy=Math.min(b.vy+GRAV,MAXFALL);
       moveY(b);
       if(boxBlocked(b,b.x,y0)){b.y=y0;b.vy=0;b.onGround=true}
-      // упал в лаву, воду или кислоту — возвращается на место
-      const foot=b.y+b.h,r=Math.round(foot/T);
-      if(Math.abs(foot-r*T)<1.5&&KILLS[tileAt(Math.floor((b.x+b.w/2)/T),r)]){resetBox(b);continue}
+      // доехал до лужи — тонет
+      const foot=b.y+b.h,r=Math.round(foot/T),c=Math.floor((b.x+b.w/2)/T);
+      if(Math.abs(foot-r*T)<1.5&&KILLS[tileAt(c,r)]){sinkBox(b,c,r);b.px=b.x;b.py=b.y;b.fdx=b.fdy=0;continue}
       if(KEEPBOX&&b.y>b.y0+T){resetBox(b);continue} // свалился с яруса, где он нужен, — тоже возвращается
     }
     b.fdx=b.x-b.px;b.fdy=b.y-b.py;b.px=b.x;b.py=b.y; // сдвиг за кадр вместе с толчками — им везёт стоящих сверху
@@ -1196,13 +1231,14 @@ function stepHero(h,inp){
   if(inp.l!==inp.r)h.face=inp.r?1:-1;
   h.coyote=h.onGround?6:h.coyote-1;
   h.jumpBuf=inp.j&&!h.prevJ?6:h.jumpBuf-1;h.prevJ=inp.j;
-  if(h.jumpBuf>0&&h.coyote>0){h.vy=JUMP;h.jumpBuf=0;h.coyote=0;h.onGround=false;h.standOn=null;h.slope=0;sfx('jump')}
+  if(h.jumpBuf>0&&h.coyote>0){h.vy=h.soft?JUMP*.6:JUMP;h.jumpBuf=0;h.coyote=0;h.onGround=false;h.standOn=null;h.slope=0;sfx('jump')}
   if(!inp.j&&h.vy<-4)h.vy+=GRAV*1.1; // короткий прыжок при раннем отпускании
   h.vy=Math.min(h.vy+GRAV,MAXFALL);
   const grounded=h.onGround;
   moveX(h,(box,d)=>grounded&&dir===d&&box!==h.standOn&&pushBox(box,d,h));
   const air=!h.onGround,fall=h.vy;
   moveY(h);
+  if(h.onGround)h.soft=h.saw!=null&&sawGives(S.saws[h.saw],h);
   if(h.onGround&&air&&fall>5)h.sq=1;
   h.sq*=.82;
   if(h.onGround&&Math.abs(h.vx)>.3&&(!h.slope||dir))h.walk+=Math.abs(h.vx)*.12; // скатывается — ногами не перебирает
@@ -1211,7 +1247,8 @@ function hazardAt(h){
   const foot=h.y+h.h,r=Math.round(foot/T);
   if(Math.abs(foot-r*T)>1.5)return null;
   const c0=Math.floor((h.x+6)/T),c1=Math.floor((h.x+h.w-6)/T);
-  for(let c=c0;c<=c1;c++){const k=KILLS[tileAt(c,r)];if(k&&(k==='both'||k===h.type))return k}
+  for(let c=c0;c<=c1;c++){const k=KILLS[tileAt(c,r)];
+    if(k&&(k==='both'||k===h.type)&&!S.boxes.some(b=>Math.abs(b.y-r*T)<3&&Math.floor((b.x+b.w/2)/T)===c&&sunk(b)))return k} // по утонувшему камню идти можно
   return null;
 }
 function gemCheck(h){
@@ -2131,8 +2168,10 @@ function drawSaws(){
   }
 }
 function drawBox(b){
-  const x=b.sx,y=b.sy,w=b.w;
+  let x=b.sx,y=b.sy;const w=b.w;
   ctx.save();
+  const cx=x+w/2,saw=S.saws.find(q=>Math.abs(cx-q.x)<=q.hw&&Math.abs(y+w-sawY(q,cx))<8);
+  if(saw){const base=sawY(saw,cx);ctx.translate(cx,base);ctx.rotate(Math.atan(saw.a));x=-w/2;y=-w}
   rr(x,y,w,w,4);ctx.fillStyle='#8d877a';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#14110b';ctx.stroke();
   ctx.fillStyle='#a9a394';ctx.fillRect(x+4,y+4,w-8,w-8);
   ctx.strokeStyle='#6a6457';ctx.lineWidth=3;ctx.lineCap='round';
