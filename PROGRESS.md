@@ -1,4 +1,4 @@
-# Progress — 2027-01-02, build 2027-01-02.1
+# Progress — 2027-01-02, build 2027-01-02.2
 
 ## Done
 - Fixes from the user's live play (build 2027-01-02.1): a block pushed into any liquid now sinks and stays as a step (user's choice; it can't be pulled out, restart if it was needed; the rest of a wider pool still kills); a seesaw end that is still going down gives only a weak jump (`h.soft`, `sawGives`), which closes the bunny-hop climb on level 2 without the block; the block is drawn tilted with the plank; a rising platform no longer pops a hero through a floor above: the hero slides into the shaft while the platform waits (`clearAbove`). Not yet replayed by the user.

@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2027-01-02.1';
+const BUILD='2027-01-02.2';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -2157,13 +2157,13 @@ function drawSaws(){
     const base=w.y+w.hw*w.max; // пол под опорой
     if(w.hold&&!(S.mode&&trigOn(w.hold))){const x=w.x-w.hw*.7,y=sawY(w,x);ctx.fillStyle='#7a5430';ctx.fillRect(x-4,y+6,8,base-y-6)} // подпорка
     ctx.fillStyle='#6a6457';ctx.strokeStyle='#14110b';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(w.x,w.y+4);ctx.lineTo(w.x+16,base);ctx.lineTo(w.x-16,base);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.translate(w.x,w.y);ctx.rotate(Math.atan(w.a));
+    ctx.beginPath();ctx.moveTo(w.x,w.y+4.5);ctx.lineTo(w.x+16,base);ctx.lineTo(w.x-16,base);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.translate(w.x,w.y+4.5);ctx.rotate(Math.atan(w.a)); // крутим вокруг оси, чтобы она стояла на месте
     const len=w.hw*Math.hypot(1,w.a);
-    rr(-len,0,len*2,9,3);ctx.fillStyle='#9a6b3c';ctx.fill();ctx.stroke();
-    ctx.fillStyle='#c4925a';ctx.fillRect(-len+3,2,len*2-6,2);
-    ctx.fillStyle='#f2c94c';ctx.fillRect(-w.stop*Math.hypot(1,w.a)-2,-5,5,5); // упор для блока
-    ctx.beginPath();ctx.arc(0,4.5,4,0,7);ctx.fill();ctx.stroke();
+    rr(-len,-4.5,len*2,9,3);ctx.fillStyle='#9a6b3c';ctx.fill();ctx.stroke();
+    ctx.fillStyle='#c4925a';ctx.fillRect(-len+3,-2.5,len*2-6,2);
+    ctx.fillStyle='#f2c94c';ctx.fillRect(-w.stop*Math.hypot(1,w.a)-2,-9.5,5,5); // упор для блока
+    ctx.beginPath();ctx.arc(0,0,4,0,7);ctx.fill();ctx.stroke();
     ctx.restore();
   }
 }
