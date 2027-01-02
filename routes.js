@@ -18,8 +18,8 @@ return{
 const w=f=>({wait:f}),up=t=>()=>feet(t)===10&&col(t)>=14&&S.heroes[t].onGround,at=(t,c0,c1)=>()=>col(t)>=c0&&col(t)<=c1&&S.heroes[t].onGround;
 return{
  // Уголёк закатывает блок на низкий конец — дальний конец поднят; на вторых качелях противовесом служит напарник
- magma:[[6.6,null,'push'],w(()=>S.boxes[0].x>=222),[15,10],w(up('ice')),w(at('ice',17,17)),[22,null,'hop'],[23.5,10],[17,null],w(()=>col('ice')>=24&&feet('ice')===5),[28,null],w(()=>S.plats[0].y<=5*T+1),[26,5]],
- ice:[w(()=>S.boxes[0].x>=222&&col('magma')>=15),[12,null,'hop'],[15,10],[17,null],w(()=>S.gems.has('22_3')),w(at('magma',17,17)),[22,null,'hop'],[24,5],w(()=>col('magma')===28),[27,5]],
+ magma:[[6.6,null,'push'],w(()=>S.boxes[0].x>=222),[15,10],w(up('ice')),w(at('ice',17,17)),[21,null,'hop'],[23.5,10],[17,null],w(()=>col('ice')>=24&&feet('ice')===5),[28,null],w(()=>S.plats[0].y<=5*T+1),[26,5]],
+ ice:[w(()=>S.boxes[0].x>=222&&col('magma')>=15),[12,null,'hop'],[15,10],[17,null],w(()=>S.gems.has('21_4')),w(at('magma',17,17)),[22,null,'hop'],[24,5],w(()=>col('magma')===28),[27,5]],
 }},
 // 3
 ({S,T,feet,col})=>{

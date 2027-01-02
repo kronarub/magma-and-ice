@@ -471,7 +471,7 @@ const T=32,COLS=30,ROWS=16,W=COLS*T,H=ROWS*T;
 const GRAV=.55,JUMP=-10,SPEED=3.2,MAXFALL=11,HW=22,HH=28;
 const APP_ID='magma-and-ice.p2p-coop/v1';
 const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm';
-const BUILD='2027-01-02.2';
+const BUILD='2027-01-02.3';
 let REPLAY=null; // просмотр записи
 const REC={f:[],e:[],s:[],t0:performance.now()},REC_MAX=1800,lastInp={}; // запись игры (объявлена рано: вход по ссылке стартует сразу)
 // ================== Журнал ==================
@@ -516,12 +516,12 @@ const LEVELS=[
   {id:'door',x:13*T,y:7*T,w:T,h:3*T,dy:-2*T,sp:2.5,trig:['l1'],col:PURPLE,kind:'door'},
   {id:'lift',x:2*T,y:10*T,w:3*T,h:T,dy:-5*T,sp:2,trig:['b1','l2'],col:GOLD,kind:'lift'},
  ]},
-{name:'Качели',map:[
+{name:'Качели',boxStop:{x:2*T,y:15*T},map:[
 "##############################",
 "#............................#",
 "#............................#",
-"#.....................r......#",
-"#.....................b...MI.#",
+"#............................#",
+"#....................rb...MI.#",
 "#.......................####.#",
 "#............................#",
 "#............................#",
@@ -536,8 +536,8 @@ const LEVELS=[
 ],
  levers:[{id:'l1',c:25,r:4,dir:1,col:GOLD,once:true}],
  buttons:[],
- plats:[{id:'lift',x:28*T,y:10*T-16,w:T,h:16,dy:-4.5*T,sp:2,trig:['l1'],col:GOLD,kind:'lift'}],
- saws:[{x:10*T,y:15*T-48,hw:3*T,a0:-.5,max:.5,stop:52},{x:20*T,y:10*T-48,hw:3*T,a0:-.5,max:.5,stop:52}]},
+ plats:[{id:'lift',x:28*T,y:10*T-16,w:T,h:16,dy:-4.5*T,sp:2,trig:['l1'],col:GOLD,kind:'lift',ride:true}],
+ saws:[{x:10*T,y:15*T-48,hw:3*T,a0:-.5,max:.5,stop:52},{x:20*T,y:10*T-48,hw:3*T,a0:-.5,max:.5,stop:52,dead:40}]},
 {name:'Верхний ярус',keepBox:true,map:[
 "##############################",
 "#..................#.........#",
@@ -868,9 +868,9 @@ const LEVELS=[
  ]},
 ];
 const SOON=Math.max(0,10-LEVELS.length); // заглушки «скоро» на карте
-let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,SAWS,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
+let LV=0,MAP,LEVERS,BUTTONS,PLATS,BOXES,SAWS,BOXSTOP,KEEPBOX,DARK,tiles,GEMS,EXITS,STARTS,GEM_TOTAL,staticReady=false;
 function loadLevel(i){
-  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;DARK=!!L.dark;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;SAWS=L.saws||[];
+  LV=i;const L=LEVELS[i];KEEPBOX=!!L.keepBox;DARK=!!L.dark;MAP=L.map;LEVERS=L.levers;BUTTONS=L.buttons;PLATS=L.plats;SAWS=L.saws||[];BOXSTOP=L.boxStop||null;
   tiles=MAP.map(r=>r.split(''));BOXES=[];GEMS=[];EXITS={};STARTS={};
   tiles.forEach((row,r)=>row.forEach((ch,c)=>{
     if(ch==='r'||ch==='b'){GEMS.push({id:c+'_'+r,type:ch==='r'?'magma':'ice',x:c*T+8,y:r*T+8,w:16,h:16});row[c]='.'}
@@ -1023,7 +1023,9 @@ function updateFuses(){
     if(burnt(l)){const [x,y]=l.rope[l.rope.length-1];burst(x,y,'magma',16,3)}
   }
 }
-const platOn=p=>p.all?p.trig.every(trigOn):p.trig.some(trigOn); // all — ворота «печати»: нужны все триггеры разом
+// all — ворота «печати»: нужны все триггеры разом; ride — лифт едет, только пока на нём стоят, пустой возвращается вниз
+const onPlat=(h,p)=>h.x<p.x+p.w&&h.x+h.w>p.x&&Math.abs(h.y+h.h-p.y)<6;
+const platOn=p=>(p.all?p.trig.every(trigOn):p.trig.some(trigOn))&&(!p.ride||heroRects().some(h=>onPlat(h,p)));
 // Платформа едет вверх: кто на ней упирается головой в пол яруса, того подвигаем в проём, а сама она ждёт
 const hitsWall=(x,y,w,h)=>{for(let r=Math.floor(y/T);r<=Math.floor((y+h-.001)/T);r++)for(let c=Math.floor(x/T);c<=Math.floor((x+w-.001)/T);c++)if(solidCh(tileAt(c,r)))return true;return false};
 function clearAbove(p,up){
@@ -1106,7 +1108,7 @@ function sawLoad(w,hs){ // t — перевес (плюс — вправо), n �
 function sawGives(w,h){
   if(w.bridge||(w.hold&&!trigOn(w.hold)))return false;
   const side=Math.sign(h.x+h.w/2-w.x),{t}=sawLoad(w,heroRects());
-  return Math.abs(t)>SAWDEAD&&Math.sign(t)===side&&w.a*side<w.max-.005;
+  return Math.abs(t)>(w.dead||SAWDEAD)&&Math.sign(t)===side&&w.a*side<w.max-.005;
 }
 function updateSaws(){
   const hs=heroRects();
@@ -1114,7 +1116,7 @@ function updateSaws(){
     if(w.bridge){w.a=approach(w.a,trigOn(w.hold)?w.ha:w.a0,SAWV);continue} // верёвочный мост: вес не чувствует, после фитиля один конец падает
     if(w.hold&&!trigOn(w.hold)){w.a=w.ha;continue} // стоит на подпорке, пока не сгорит фитиль
     const {t,n}=sawLoad(w,hs);
-    if(t>SAWDEAD)w.a=approach(w.a,w.max,SAWV);else if(t<-SAWDEAD)w.a=approach(w.a,-w.max,SAWV);
+    if(t>(w.dead||SAWDEAD))w.a=approach(w.a,w.max,SAWV);else if(t<-(w.dead||SAWDEAD))w.a=approach(w.a,-w.max,SAWV);
     else if(!n)w.a=approach(w.a,w.a0,SAWV); // пустая доска возвращается
   }
 }
@@ -1147,6 +1149,7 @@ function moveX(b,onHit){
     const cx=b.x+b.w/2,bot=b.y+b.h;
     if(Math.abs(cx-w.x)<=w.hw&&Math.abs(px+b.w/2-w.x)>w.hw&&bot>sawY(w,cx)+3&&bot<=w.y+w.hw*w.max+4){b.x=px;b.vx=0}
   }
+  if(b.box&&BOXSTOP&&b.x<BOXSTOP.x&&px>=BOXSTOP.x-1){b.x=BOXSTOP.x;b.vx=0} // колышек: камень не загнать в угол, за ним всегда есть место герою
   if(b.box&&b.saw!=null){const w=S.saws[b.saw],m=w.x-w.stop-b.w/2;if(b.x>m&&px<=m+1){b.x=m;b.vx=0}} // упор: блок не прокатить за опору
 }
 function moveY(b){
@@ -1636,7 +1639,8 @@ function onSnapshot(st){ // гость принимает авторитетны
   NS.stT=now;NS.stN++;let md=0;
   // Снимок шёл к нам ~половину пинга: досчитываем, куда платформа хоста успела уехать за это время, и сравниваем с этим
   const lagF=Math.min(30,(remote.rtt!=null?remote.rtt/2:0)/16.7);
-  S.plats.forEach((p,i)=>{const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
+  S.plats.forEach((p,i)=>{if(p.ride&&onPlat({...S.heroes[S.me],w:HW,h:HH},p))return; // свой лифт с пассажиром гость считает сам: у хоста он стартует на пинг позже
+    const hy=st.pa?approach(st.pl[i],p.y0+(st.pa[i]?p.dy:0),p.sp*lagF):st.pl[i];const d=hy-p.y;md=Math.max(md,Math.abs(d));if(Math.abs(d)>64){p.corr=d;NS.corrN++}else if(Math.abs(d)>16){p.corr=d*.5;NS.corrN++}});
   (st.bx||[]).forEach(([x,y],i)=>{const b=S.boxes[i];if(!b||b.drive>0||b.ext>0)return;
     const dx=x-b.x,dy=y-b.y;if(Math.abs(dx)+Math.abs(dy)<2)return;const k=Math.abs(dx)+Math.abs(dy)>48?1:.3;b.x+=dx*k;b.y+=dy*k});
   (st.sw||[]).forEach((a,i)=>{const w=S.saws[i];if(w&&Math.abs(a-w.a)>.03)w.a+=(a-w.a)*.3});
@@ -2145,6 +2149,7 @@ function drawPlat(p,t){
   ctx.restore();
 }
 function drawSaws(){
+  if(BOXSTOP){ctx.fillStyle='#f2c94c';ctx.strokeStyle='#14110b';ctx.lineWidth=2;rr(BOXSTOP.x-6,BOXSTOP.y-8,6,8,2);ctx.fill();ctx.stroke()}
   for(const w of S.mode?S.saws:SAWS.map(w=>({...w,a:w.a0}))){
     ctx.save();
     if(w.bridge){ // дощечки на двух верёвках
